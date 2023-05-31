@@ -16,7 +16,7 @@ const doUpdate = async () => {
   const feed = await parser.parseURL(process.env.ENDPOINT)
   const relevant_items = feed.items.filter(e => {
     return (
-      (e.content.indexOf('moved without Rent') >= 0 ||
+      (e.content.indexOf('moved above threshold without Rent') >= 0 ||
         e.content.indexOf('geofence') >= 0) &&
       new Date(e.isoDate) > lastUpdate
     )
