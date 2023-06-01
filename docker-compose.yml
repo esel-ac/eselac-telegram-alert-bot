@@ -2,7 +2,7 @@ services:
   bot:
     build: .
     environment:
-      ENDPOINT: "https://di.esel.ac/api/maintenance/logentryfeed?format=json"
+      ENDPOINT: "https://di.esel.ac/api/maintenance/"
       ESEL_TOKEN: "TOKEN_FOR_ESEL_API"
       BOT_TOKEN: "TELEGRAM_BOT_TOKEN"
       CHAT_ID: 

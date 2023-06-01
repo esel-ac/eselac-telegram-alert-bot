@@ -1,6 +1,8 @@
-require('dotenv').config()
-const Parser = require('rss-parser')
-const TelegramBot = require('node-telegram-bot-api')
+import dotenv from 'dotenv'
+dotenv.config()
+import Parser from 'rss-parser'
+import TelegramBot from 'node-telegram-bot-api'
+import fetch from 'node-fetch'
 
 const parser = new Parser({
   headers: {
@@ -9,11 +11,12 @@ const parser = new Parser({
   }
 })
 
+
 const bot = new TelegramBot(process.env.BOT_TOKEN, { polling: true })
 let lastUpdate = new Date()
 
 const doUpdate = async () => {
-  const feed = await parser.parseURL(process.env.ENDPOINT)
+  const feed = await parser.parseURL(process.env.ENDPOINT + 'logentryfeed?format=json')
   const relevant_items = feed.items.filter(e => {
     return (
       (e.content.indexOf('moved above threshold without Rent') >= 0 ||
@@ -21,13 +24,32 @@ const doUpdate = async () => {
       new Date(e.isoDate) > lastUpdate
     )
   })
-  relevant_items
+  if(relevant_items.length > 0) {
+    // Obtain a copy of all bike locations, we're gonna need it later
+    const bikes = await fetch(process.env.ENDPOINT + 'mapdata', {
+      headers: {
+        Authorization: 'Token ' + process.env.ESEL_TOKEN,
+        Accept: 'application/json'
+      }
+    })
+    .then(res => res.json())
+
+    relevant_items
     .map(e => e.content)
     .forEach(msg => {
+      const bikeId = msg.match(/\d{4}/g)[0]
       bot.sendMessage(process.env.CHAT_ID, msg, {
         parse_mode: 'HTML'
       })
+      if(bikeId !== undefined) {
+        // Look up the location of the bike and send a telegram location along with the message
+        const loc = bikes.filter(e => e.bike_number == bikeId).map(e => [e.lat, e.lng])[0]
+        if(loc !== undefined) {
+          bot.sendLocation(process.env.CHAT_ID, ...loc)
+        }
+      }
     })
+  }
   lastUpdate = relevant_items
     .map(e => new Date(e.isoDate))
     .reduce((a, b) => {
