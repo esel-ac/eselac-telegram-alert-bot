@@ -1,6 +1,7 @@
 services:
   bot:
     build: .
+    restart: unless-stopped
     environment:
       ENDPOINT: "https://di.esel.ac/api/maintenance/"
       ESEL_TOKEN: "TOKEN_FOR_ESEL_API"
