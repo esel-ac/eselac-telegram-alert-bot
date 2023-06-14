@@ -38,7 +38,12 @@ const doUpdate = async () => {
     .map(e => e.content)
     .forEach(msg => {
       const bikeId = msg.match(/\d{4}/g)[0]
-      bot.sendMessage(process.env.CHAT_ID, msg, {
+      const bikePK = msg.match(/\/admin\/bikesharing\/bike\/(\d*)/)
+      var bikeLocsLink = ''
+      if (bikePK !== null) {
+        bikeLocsLink = '\nhttps://di.esel.ac/admin/bikesharing/location/?bike__id__exact=' + bikePK[1]
+      }
+      bot.sendMessage(process.env.CHAT_ID, msg + bikeLocsLink, {
         parse_mode: 'HTML'
       })
       if(bikeId !== undefined) {
