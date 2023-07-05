@@ -41,7 +41,7 @@ const doUpdate = async () => {
       const bikePK = msg.match(/\/admin\/bikesharing\/bike\/(\d*)/)
       var bikeLocsLink = ''
       if (bikePK !== null) {
-        bikeLocsLink = '\nhttps://di.esel.ac/admin/bikesharing/location/?bike__id__exact=' + bikePK[1]
+        bikeLocsLink = '\nhttps://di.esel.ac/admin/bikesharing/location/?bike__id__exact=' + bikePK[1] + "&o=-5"
       }
       bot.sendMessage(process.env.CHAT_ID, msg + bikeLocsLink, {
         parse_mode: 'HTML'
