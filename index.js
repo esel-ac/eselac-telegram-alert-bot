@@ -48,7 +48,7 @@ const doUpdate = async () => {
       })
       if(bikeId !== undefined) {
         // Look up the location of the bike and send a telegram location along with the message
-        const loc = bikes.filter(e => e.bike_number == bikeId).map(e => [e.lat, e.lng])[0]
+        const loc = bikes.filter(e => e.bike_number == bikeId).map(e => [e.trackers[0].lat, e.trackers[0].lng])[0]
         if(loc !== undefined) {
           bot.sendLocation(process.env.CHAT_ID, ...loc)
         }
