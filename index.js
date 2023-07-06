@@ -4,6 +4,9 @@ import Parser from 'rss-parser'
 import TelegramBot from 'node-telegram-bot-api'
 import fetch from 'node-fetch'
 
+var intervalID
+var locID
+
 const parser = new Parser({
   headers: {
     Authorization: 'Token ' + process.env.ESEL_TOKEN,
@@ -61,5 +64,58 @@ const doUpdate = async () => {
       return a < b ? b : a
     }, lastUpdate) // Give maximum or keep current last update
 }
+
+const sendLiveLocation = async (bikenr, start = false) => {
+  const bikes = await fetch(process.env.ENDPOINT + 'mapdata', {
+    headers: {
+      Authorization: 'Token ' + process.env.ESEL_TOKEN,
+      Accept: 'application/json'
+    }
+  })
+  .then(res => res.json())
+
+  const bike = bikes.filter(e => e.bike_number === bikenr)[0]
+
+  if (start) {
+    const msg = bot.sendLocation(process.env.CHAT_ID, bike.trackers[0].lat,bike.trackers[0].lng, {live_period: 86400})
+    locID = await msg.then(res => res.message_id)
+  } else {
+    console.log("jetzt")
+    bot.editMessageLiveLocation(bike.trackers[0].lat, bike.trackers[0].lng, {chat_id: process.env.CHAT_ID, message_id: locID})
+  }
+}
+
+bot.onText(/\/follow_bike (.+)/, async (msg, match) => {
+  const bikes = await fetch(process.env.ENDPOINT + 'mapdata', {
+    headers: {
+      Authorization: 'Token ' + process.env.ESEL_TOKEN,
+      Accept: 'application/json'
+    }
+  })
+  .then(res => res.json())
+
+  const bike = bikes.filter(e => e.bike_number === match[1])[0]
+  
+  if (!bike) {
+    bot.sendMessage(process.env.CHAT_ID, `Bike with number ${match[1]} not found.`)
+  } else {
+    bot.sendMessage(process.env.CHAT_ID, `Sending of live locations for bike ${match[1]} started. Send /stop to stop.`)
+    await sendLiveLocation(match[1], true)
+    intervalID = setInterval(sendLiveLocation, 60 * 1000, match[1])
+  }
+});
+
+bot.onText(/\/stop/, (msg, match) => {
+  if (!intervalID) {
+    bot.sendMessage(process.env.CHAT_ID, "There is no Live Location running.")
+  } else {
+    clearInterval(intervalID)
+    intervalID = null
+    bot.stopMessageLiveLocation({chat_id: process.env.CHAT_ID, message_id: locID})
+    locID = null
+    bot.sendMessage(process.env.CHAT_ID, "Live Location stopped.")
+  }
+})
+
 doUpdate()
 setInterval(doUpdate, process.env.POLLING_INTERVAL * 1000)
