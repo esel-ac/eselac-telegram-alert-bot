@@ -80,7 +80,6 @@ const sendLiveLocation = async (bikenr, start = false) => {
     const msg = bot.sendLocation(process.env.CHAT_ID, bike.trackers[0].lat,bike.trackers[0].lng, {live_period: 86400})
     locID = await msg.then(res => res.message_id)
   } else {
-    console.log("jetzt")
     bot.editMessageLiveLocation(bike.trackers[0].lat, bike.trackers[0].lng, {chat_id: process.env.CHAT_ID, message_id: locID})
   }
 }
