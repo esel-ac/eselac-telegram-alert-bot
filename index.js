@@ -1,11 +1,11 @@
 import dotenv from 'dotenv'
-dotenv.config()
 import Parser from 'rss-parser'
 import TelegramBot from 'node-telegram-bot-api'
 import fetch from 'node-fetch'
+dotenv.config()
 
-var intervalID
-var locID
+let intervalID
+let locID
 
 const parser = new Parser({
   headers: {
@@ -13,7 +13,6 @@ const parser = new Parser({
     Accept: 'application/json'
   }
 })
-
 
 const bot = new TelegramBot(process.env.BOT_TOKEN, { polling: true })
 let lastUpdate = new Date()
@@ -27,7 +26,7 @@ const doUpdate = async () => {
       new Date(e.isoDate) > lastUpdate
     )
   })
-  if(relevant_items.length > 0) {
+  if (relevant_items.length > 0) {
     // Obtain a copy of all bike locations, we're gonna need it later
     const bikes = await fetch(process.env.ENDPOINT + 'mapdata', {
       headers: {
@@ -35,28 +34,28 @@ const doUpdate = async () => {
         Accept: 'application/json'
       }
     })
-    .then(res => res.json())
+      .then(res => res.json())
 
     relevant_items
-    .map(e => e.content)
-    .forEach(msg => {
-      const bikeId = msg.match(/\d{4}/g)[0]
-      const bikePK = msg.match(/\/admin\/bikesharing\/bike\/(\d*)/)
-      var bikeLocsLink = ''
-      if (bikePK !== null) {
-        bikeLocsLink = '\nhttps://di.esel.ac/admin/bikesharing/location/?bike__id__exact=' + bikePK[1] + "&o=-5"
-      }
-      bot.sendMessage(process.env.CHAT_ID, msg + bikeLocsLink, {
-        parse_mode: 'HTML'
-      })
-      if(bikeId !== undefined) {
-        // Look up the location of the bike and send a telegram location along with the message
-        const loc = bikes.filter(e => e.bike_number == bikeId).map(e => [e.trackers[0].lat, e.trackers[0].lng])[0]
-        if(loc !== undefined) {
-          bot.sendLocation(process.env.CHAT_ID, ...loc)
+      .map(e => e.content)
+      .forEach(msg => {
+        const bikeId = msg.match(/\d{4}/g)[0]
+        const bikePK = msg.match(/\/admin\/bikesharing\/bike\/(\d*)/)
+        let bikeLocsLink = ''
+        if (bikePK !== null) {
+          bikeLocsLink = '\nhttps://di.esel.ac/admin/bikesharing/location/?bike__id__exact=' + bikePK[1] + '&o=-5'
         }
-      }
-    })
+        bot.sendMessage(process.env.CHAT_ID, msg + bikeLocsLink, {
+          parse_mode: 'HTML'
+        })
+        if (bikeId !== undefined) {
+        // Look up the location of the bike and send a telegram location along with the message
+          const loc = bikes.filter(e => e.bike_number == bikeId).map(e => [e.trackers[0].lat, e.trackers[0].lng])[0]
+          if (loc !== undefined) {
+            bot.sendLocation(process.env.CHAT_ID, ...loc)
+          }
+        }
+      })
   }
   lastUpdate = relevant_items
     .map(e => new Date(e.isoDate))
@@ -72,50 +71,64 @@ const sendLiveLocation = async (bikenr, start = false) => {
       Accept: 'application/json'
     }
   })
-  .then(res => res.json())
+    .then(res => res.json())
 
   const bike = bikes.filter(e => e.bike_number === bikenr)[0]
 
   if (start) {
-    const msg = bot.sendLocation(process.env.CHAT_ID, bike.trackers[0].lat,bike.trackers[0].lng, {live_period: 86400})
+    const msg = bot.sendLocation(process.env.CHAT_ID, bike.trackers[0].lat, bike.trackers[0].lng, { live_period: 86400 })
     locID = await msg.then(res => res.message_id)
   } else {
-    bot.editMessageLiveLocation(bike.trackers[0].lat, bike.trackers[0].lng, {chat_id: process.env.CHAT_ID, message_id: locID})
+    bot.editMessageLiveLocation(bike.trackers[0].lat, bike.trackers[0].lng, { chat_id: process.env.CHAT_ID, message_id: locID })
   }
 }
 
 bot.onText(/\/follow_bike (.+)/, async (msg, match) => {
   if (msg.chat.id == process.env.CHAT_ID) {
-    const bikes = await fetch(process.env.ENDPOINT + 'mapdata', {
-      headers: {
-        Authorization: 'Token ' + process.env.ESEL_TOKEN,
-        Accept: 'application/json'
-      }
-    })
-    .then(res => res.json())
-  
-    const bike = bikes.filter(e => e.bike_number === match[1])[0]
-    
-    if (!bike) {
-      bot.sendMessage(process.env.CHAT_ID, `Bike with number ${match[1]} not found.`)
+    if (intervalID) {
+      bot.sendMessage(process.env.CHAT_ID, 'There is already one Live Location Tracking running. Telegram only allows one specific Live Location per user.')
     } else {
-      bot.sendMessage(process.env.CHAT_ID, `Sending of live locations for bike ${match[1]} started. Send /stop to stop.`)
-      await sendLiveLocation(match[1], true)
-      intervalID = setInterval(sendLiveLocation, 60 * 1000, match[1])
+      const bikes = await fetch(process.env.ENDPOINT + 'mapdata', {
+        headers: {
+          Authorization: 'Token ' + process.env.ESEL_TOKEN,
+          Accept: 'application/json'
+        }
+      })
+        .then(res => res.json())
+
+      const bike = bikes.filter(e => e.bike_number === match[1])[0]
+
+      if (!bike) {
+        bot.sendMessage(process.env.CHAT_ID, `Bike with number ${match[1]} not found.`)
+      } else {
+        bot.sendMessage(process.env.CHAT_ID, `Sending of live locations for bike ${match[1]} started. Send /stop to stop.`)
+        await sendLiveLocation(match[1], true)
+        intervalID = setInterval(sendLiveLocation, 60 * 1000, match[1])
+      }
     }
   }
-});
+})
+
+bot.onText(/^\/follow_bike$/, (msg) => {
+  if (msg.chat.id == process.env.CHAT_ID) {
+    if (intervalID) {
+      bot.sendMessage(process.env.CHAT_ID, 'There is already one Live Location Tracking running. Telegram only allows one specific Live Location per user.')
+    } else {
+      bot.sendMessage(process.env.CHAT_ID, 'You need to provide a bike number.')
+    }
+  }
+})
 
 bot.onText(/\/stop/, (msg, match) => {
   if (msg.chat.id == process.env.CHAT_ID) {
     if (!intervalID) {
-      bot.sendMessage(process.env.CHAT_ID, "There is no Live Location running.")
+      bot.sendMessage(process.env.CHAT_ID, 'There is no Live Location running.')
     } else {
       clearInterval(intervalID)
       intervalID = null
-      bot.stopMessageLiveLocation({chat_id: process.env.CHAT_ID, message_id: locID})
+      bot.stopMessageLiveLocation({ chat_id: process.env.CHAT_ID, message_id: locID })
       locID = null
-      bot.sendMessage(process.env.CHAT_ID, "Live Location stopped.")
+      bot.sendMessage(process.env.CHAT_ID, 'Live Location stopped.')
     }
   }
 })
