@@ -85,34 +85,38 @@ const sendLiveLocation = async (bikenr, start = false) => {
 }
 
 bot.onText(/\/follow_bike (.+)/, async (msg, match) => {
-  const bikes = await fetch(process.env.ENDPOINT + 'mapdata', {
-    headers: {
-      Authorization: 'Token ' + process.env.ESEL_TOKEN,
-      Accept: 'application/json'
-    }
-  })
-  .then(res => res.json())
-
-  const bike = bikes.filter(e => e.bike_number === match[1])[0]
+  if (msg.chat.id == process.env.CHAT_ID) {
+    const bikes = await fetch(process.env.ENDPOINT + 'mapdata', {
+      headers: {
+        Authorization: 'Token ' + process.env.ESEL_TOKEN,
+        Accept: 'application/json'
+      }
+    })
+    .then(res => res.json())
   
-  if (!bike) {
-    bot.sendMessage(process.env.CHAT_ID, `Bike with number ${match[1]} not found.`)
-  } else {
-    bot.sendMessage(process.env.CHAT_ID, `Sending of live locations for bike ${match[1]} started. Send /stop to stop.`)
-    await sendLiveLocation(match[1], true)
-    intervalID = setInterval(sendLiveLocation, 60 * 1000, match[1])
+    const bike = bikes.filter(e => e.bike_number === match[1])[0]
+    
+    if (!bike) {
+      bot.sendMessage(process.env.CHAT_ID, `Bike with number ${match[1]} not found.`)
+    } else {
+      bot.sendMessage(process.env.CHAT_ID, `Sending of live locations for bike ${match[1]} started. Send /stop to stop.`)
+      await sendLiveLocation(match[1], true)
+      intervalID = setInterval(sendLiveLocation, 60 * 1000, match[1])
+    }
   }
 });
 
 bot.onText(/\/stop/, (msg, match) => {
-  if (!intervalID) {
-    bot.sendMessage(process.env.CHAT_ID, "There is no Live Location running.")
-  } else {
-    clearInterval(intervalID)
-    intervalID = null
-    bot.stopMessageLiveLocation({chat_id: process.env.CHAT_ID, message_id: locID})
-    locID = null
-    bot.sendMessage(process.env.CHAT_ID, "Live Location stopped.")
+  if (msg.chat.id == process.env.CHAT_ID) {
+    if (!intervalID) {
+      bot.sendMessage(process.env.CHAT_ID, "There is no Live Location running.")
+    } else {
+      clearInterval(intervalID)
+      intervalID = null
+      bot.stopMessageLiveLocation({chat_id: process.env.CHAT_ID, message_id: locID})
+      locID = null
+      bot.sendMessage(process.env.CHAT_ID, "Live Location stopped.")
+    }
   }
 })
 
