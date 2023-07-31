@@ -6,6 +6,7 @@ dotenv.config()
 
 let intervalID
 let locID
+let currLoc = { lat: 0.0, lng: 0.0 }
 
 const parser = new Parser({
   headers: {
@@ -78,7 +79,7 @@ const sendLiveLocation = async (bikenr, start = false) => {
     }
   }).then(res => res.json())
 
-  const bike = bikes.filter(e => e.bike_number === bikenr)[0]
+  const bike = bikes.filter(e => e.bike_number == bikenr)[0]
 
   if (start) {
     const msg = bot.sendLocation(
@@ -88,16 +89,20 @@ const sendLiveLocation = async (bikenr, start = false) => {
       { live_period: 86400 }
     )
     locID = await msg.then(res => res.message_id)
+    currLoc = { lat: bike.trackers[0].lat, lng: bike.trackers[0].lng }
   } else {
-    bot.editMessageLiveLocation(bike.trackers[0].lat, bike.trackers[0].lng, {
-      chat_id: process.env.CHAT_ID,
-      message_id: locID
-    })
+    if (bike.trackers[0].lat !== currLoc.lat && bike.trackers[0].lng !== currLoc.lng) {
+      bot.editMessageLiveLocation(bike.trackers[0].lat, bike.trackers[0].lng, {
+        chat_id: process.env.CHAT_ID,
+        message_id: locID
+      })
+      currLoc = { lat: bike.trackers[0].lat, lng: bike.trackers[0].lng }
+    }
   }
 }
 
 bot.onText(/\/follow_bike (.+)/, async (msg, match) => {
-  if (msg.chat.id === process.env.CHAT_ID) {
+  if (msg.chat.id == process.env.CHAT_ID) {
     if (intervalID) {
       bot.sendMessage(
         process.env.CHAT_ID,
@@ -111,7 +116,7 @@ bot.onText(/\/follow_bike (.+)/, async (msg, match) => {
         }
       }).then(res => res.json())
 
-      const bike = bikes.filter(e => e.bike_number === match[1])[0]
+      const bike = bikes.filter(e => e.bike_number == match[1])[0]
 
       if (!bike) {
         bot.sendMessage(
@@ -131,7 +136,7 @@ bot.onText(/\/follow_bike (.+)/, async (msg, match) => {
 })
 
 bot.onText(/^\/follow_bike$/, msg => {
-  if (msg.chat.id === process.env.CHAT_ID) {
+  if (msg.chat.id == process.env.CHAT_ID) {
     if (intervalID) {
       bot.sendMessage(
         process.env.CHAT_ID,
@@ -144,7 +149,7 @@ bot.onText(/^\/follow_bike$/, msg => {
 })
 
 bot.onText(/\/stop/, (msg, match) => {
-  if (msg.chat.id === process.env.CHAT_ID) {
+  if (msg.chat.id == process.env.CHAT_ID) {
     if (!intervalID) {
       bot.sendMessage(process.env.CHAT_ID, 'There is no Live Location running.')
     } else {
@@ -155,6 +160,7 @@ bot.onText(/\/stop/, (msg, match) => {
         message_id: locID
       })
       locID = null
+      currLoc = { lat: 0.0, lng: 0.0 }
       bot.sendMessage(process.env.CHAT_ID, 'Live Location stopped.')
     }
   }
