@@ -6,7 +6,7 @@ dotenv.config()
 
 let intervalID
 let locID
-let currLoc = { lat: 0.0, lng: 0.0 }
+let currLoc = { lat: 0.0, lng: 0.0, time: '' }
 
 const parser = new Parser({
   headers: {
@@ -89,14 +89,14 @@ const sendLiveLocation = async (bikenr, start = false) => {
       { live_period: 86400 }
     )
     locID = await msg.then(res => res.message_id)
-    currLoc = { lat: bike.trackers[0].lat, lng: bike.trackers[0].lng }
+    currLoc = { lat: bike.trackers[0].lat, lng: bike.trackers[0].lng, time: new Date(Date.parse(bike.trackers[0].last_reported)).toLocaleString('de-DE') }
   } else {
     if (bike.trackers[0].lat !== currLoc.lat && bike.trackers[0].lng !== currLoc.lng) {
       bot.editMessageLiveLocation(bike.trackers[0].lat, bike.trackers[0].lng, {
         chat_id: process.env.CHAT_ID,
         message_id: locID
       })
-      currLoc = { lat: bike.trackers[0].lat, lng: bike.trackers[0].lng }
+      currLoc = { lat: bike.trackers[0].lat, lng: bike.trackers[0].lng, time: new Date(Date.parse(bike.trackers[0].last_reported)).toLocaleString('de-DE') }
     }
   }
 }
@@ -160,8 +160,17 @@ bot.onText(/\/stop/, (msg, match) => {
         message_id: locID
       })
       locID = null
-      currLoc = { lat: 0.0, lng: 0.0 }
+      currLoc = { lat: 0.0, lng: 0.0, time: '' }
       bot.sendMessage(process.env.CHAT_ID, 'Live Location stopped.')
+    }
+  }
+})
+
+bot.onText(/\/ping/, async (msg, match) => {
+  if (msg.chat.id == process.env.CHAT_ID) {
+    await bot.sendMessage(process.env.CHAT_ID, 'I am active in this chat.', { reply_to_message_id: msg.message_id })
+    if (currLoc != { lat: 0.0, lng: 0.0, time: '' }) {
+      await bot.sendMessage(process.env.CHAT_ID, `The last location of this Live Location was at (${currLoc.lat}, ${currLoc.lng}) at ${currLoc.time}.`, { reply_to_message_id: locID })
     }
   }
 })
