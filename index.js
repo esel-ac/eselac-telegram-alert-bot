@@ -89,14 +89,29 @@ const sendLiveLocation = async (bikenr, start = false) => {
       { live_period: 86400 }
     )
     locID = await msg.then(res => res.message_id)
-    currLoc = { lat: bike.trackers[0].lat, lng: bike.trackers[0].lng, time: new Date(Date.parse(bike.trackers[0].last_reported)).toLocaleString('de-DE') }
+    currLoc = {
+      lat: bike.trackers[0].lat,
+      lng: bike.trackers[0].lng,
+      time: new Date(Date.parse(bike.trackers[0].last_reported)).toLocaleString(
+        'de-DE'
+      )
+    }
   } else {
-    if (bike.trackers[0].lat !== currLoc.lat && bike.trackers[0].lng !== currLoc.lng) {
+    if (
+      bike.trackers[0].lat !== currLoc.lat &&
+      bike.trackers[0].lng !== currLoc.lng
+    ) {
       bot.editMessageLiveLocation(bike.trackers[0].lat, bike.trackers[0].lng, {
         chat_id: process.env.CHAT_ID,
         message_id: locID
       })
-      currLoc = { lat: bike.trackers[0].lat, lng: bike.trackers[0].lng, time: new Date(Date.parse(bike.trackers[0].last_reported)).toLocaleString('de-DE') }
+      currLoc = {
+        lat: bike.trackers[0].lat,
+        lng: bike.trackers[0].lng,
+        time: new Date(
+          Date.parse(bike.trackers[0].last_reported)
+        ).toLocaleString('de-DE')
+      }
     }
   }
 }
@@ -168,12 +183,309 @@ bot.onText(/\/stop/, (msg, match) => {
 
 bot.onText(/\/ping/, async (msg, match) => {
   if (msg.chat.id == process.env.CHAT_ID) {
-    await bot.sendMessage(process.env.CHAT_ID, 'I am active in this chat.', { reply_to_message_id: msg.message_id })
+    await bot.sendMessage(process.env.CHAT_ID, 'I am active in this chat.', {
+      reply_to_message_id: msg.message_id
+    })
     if (currLoc != { lat: 0.0, lng: 0.0, time: '' }) {
-      await bot.sendMessage(process.env.CHAT_ID, `The last location of this Live Location was at (${currLoc.lat}, ${currLoc.lng}) at ${currLoc.time}.`, { reply_to_message_id: locID })
+      await bot.sendMessage(
+        process.env.CHAT_ID,
+        `The last location of this Live Location was at (${currLoc.lat}, ${currLoc.lng}) at ${currLoc.time}.`,
+        { reply_to_message_id: locID }
+      )
     }
   }
 })
 
+const doBikesCheck = async () => {
+  let msg
+  const bikeInspections = []
+
+  let bikes = await fetch(process.env.ENDPOINT + 'mapdata', {
+    headers: {
+      Authorization: 'Token ' + process.env.ESEL_TOKEN,
+      Accept: 'application/json'
+    }
+  }).then(res => res.json())
+
+  bikes = bikes
+    .filter(bike => bike.wiki_link != null && bike.wiki_link != '' && bike.availability_status == 'available')
+
+  for (const b of bikes) {
+    const baseurl = b.wiki_link.split('//')[1].split('/')[0]
+
+    const date = await fetch('https://' + baseurl + '/api/documents.info',
+      {
+        method: 'POST',
+        headers:
+        {
+          Authorization: 'Bearer ' + process.env.WIKI_TOKEN,
+          'Content-Type': 'application/json',
+          Accept: 'application/json'
+        },
+        body: JSON.stringify({ shareId: b.wiki_link.split('/')[b.wiki_link.split('/').length - 1] })
+      }).then(async (res) => res.json()
+      .then(res => {
+        const inspection = getOption('inspection', res.data.text).split('.')
+
+        const day = parseInt(inspection[0])
+        const month = parseInt(inspection[1])
+        const year = inspection[2].length == 2 ? parseInt(inspection[2]) + 2000 : parseInt(inspection[2])
+
+        return new Date(year, month - 1, day)
+      }))
+
+    const lastInspectionTimeDiff = Math.floor((Date.now() - date) / (1000 * 60 * 60 * 24))
+
+    if (lastInspectionTimeDiff >= process.env.BIKE_INSPECTION_THRESHOLD) {
+      bikeInspections.push({ bike: b.bike_number, time: lastInspectionTimeDiff })
+    }
+  }
+
+  if (bikeInspections.length > 0) {
+    msg = 'Die folgenden Esel wurden schon seit *' + process.env.BIKE_INSPECTION_THRESHOLD + '* Tagen nicht mehr inspiziert:\n'
+  }
+
+  bikeInspections.forEach((e) => {
+    msg += '- *' + e.bike + ':* Letzte Inspektion vor ' + e.time + ' Tagen\n'
+  })
+
+  if (bikeInspections.length > 0) {
+    await bot.sendMessage(process.env.CHANNEL_ID, msg, { parse_mode: 'Markdown' })
+
+    bikeInspections.forEach(async (e) => {
+      const bike = bikes.find((b) => b.bike_number == e.bike)
+
+      await bot.sendLocation(process.env.CHANNEL_ID, bike.trackers[0].lat, bike.trackers[0].lng)
+    })
+  }
+}
+
+const getOption = (option = 'inspection', text) => {
+  let searchString = ''
+  switch (option) {
+    case 'inspection':
+      searchString = 'Letzte Inspektion'
+      break
+    case 'repair':
+      searchString = 'Letzte Reparatur'
+      break
+  }
+
+  const tableToEndString = text.slice(text.indexOf('|'))
+  const tableString = tableToEndString.slice(0, tableToEndString.indexOf('#'))
+
+  const resOption = tableString.split('\n')
+    .find((e) => e.includes(searchString))
+    .split('|')[2].trim()
+
+  return resOption
+}
+
+/**
+ * @param {String} text
+ * @param {String} set
+ * @returns {String}
+ */
+const setOption = (option = 'inspection', text, set) => {
+  let cellTitle
+  switch (option) {
+    case 'inspection':
+      cellTitle = 'Letzte Inspektion'
+      break
+    case 'repair':
+      cellTitle = 'Letzte Reparatur'
+  }
+
+  const searchString = getOption(option, text)
+
+  let resText = text
+  const regex = new RegExp('.*\\| *' + cellTitle + ' *\\| *' + searchString.replaceAll('.', '\\.') + ' *\\|.*')
+
+  resText = resText.replace(regex, '| ' + cellTitle + ' | ' + set + ' |')
+
+  return resText
+}
+
+/**
+ * @param {String} event
+ * @param {TelegramBot.ChatId} chatId
+ * @param {TelegramBot.Message} msg
+ */
+const handleBikeEvent = async (event = 'inspection', chatId = process.env.CHAT_ID, msg) => {
+  const match = msg.text.split(' ')
+
+  if ((event == 'inspection' || event == 'repair') && match[2] != null && match[2] != '') {
+    const dateRegex = /^(0?[1-9]|[12][0-9]|3[01])[-.](0?[1-9]|1[012])[-.](19|20)?\d\d$/
+    if (!dateRegex.test(match[2])) {
+      const sentmsg = await bot.sendMessage(chatId, 'The provided Date ' + match[2] + ' is not in a valid Date format. Please conform to dd.MM.yyyy.')
+
+      await new Promise(resolve => setTimeout(resolve, 3000))
+
+      bot.deleteMessage(
+        chatId,
+        sentmsg.message_id)
+
+      bot.deleteMessage(
+        chatId,
+        msg.message_id)
+      return
+    }
+  }
+
+  const bikes = await fetch(process.env.ENDPOINT + 'mapdata', {
+    headers: {
+      Authorization: 'Token ' + process.env.ESEL_TOKEN,
+      Accept: 'application/json'
+    }
+  }).then(async res => res.json())
+
+  const bike = bikes.filter(e => e.bike_number == match[1])[0]
+
+  if (!bike) {
+    const sentmsg = await bot.sendMessage(
+      chatId,
+          `Bike with number ${match[1]} not found.`
+    )
+
+    await new Promise(resolve => setTimeout(resolve, 3000))
+
+    bot.deleteMessage(
+      chatId,
+      sentmsg.message_id)
+
+    bot.deleteMessage(
+      chatId,
+      msg.message_id)
+  } else {
+    const baseurl = bike.wiki_link.split('//')[1].split('/')[0]
+
+    const bikeDocs = await fetch('https://' + baseurl + '/api/documents.list',
+      {
+        method: 'POST',
+        headers:
+              {
+                Authorization: 'Bearer ' + process.env.WIKI_TOKEN,
+                'Content-Type': 'application/json',
+                Accept: 'application/json'
+              },
+        body: JSON.stringify({ limit: 100 })
+      }).then(res => res.json())
+
+    const relevantBikeDoc = bikeDocs.data.find(b => b.title.includes(bike.bike_number))
+    const relevantBikeDocId = relevantBikeDoc.id
+    const relevantBikeDocText = relevantBikeDoc.text
+
+    let newValue
+    if (event == 'inspection' || event == 'repair') {
+      newValue = match[2] == null || match[2] == '' ? new Date().toLocaleDateString('de-DE') : match[2]
+    } else {
+      newValue = match[2]
+    }
+
+    const replaceText = setOption(event, relevantBikeDocText, newValue)
+
+    const response = await fetch('https://' + baseurl + '/api/documents.update',
+      {
+        method: 'POST',
+        headers:
+              {
+                Authorization: 'Bearer ' + process.env.WIKI_TOKEN,
+                'Content-Type': 'application/json',
+                Accept: 'application/json'
+              },
+        body: JSON.stringify({ id: relevantBikeDocId, text: replaceText })
+      }).then(res => res.json())
+
+    let sentmsg
+
+    if (response.status == 200 && response.ok) {
+      if (event == 'inspection' || event == 'repair') {
+        sentmsg = await bot.sendMessage(chatId, 'Last ' + event.replace(event.charAt(0), event.charAt(0).toLocaleUpperCase()) + ' for Bike ' + bike.bike_number + ' successfully updated to ' + newValue + '.')
+      } else {
+        sentmsg = await bot.sendMessage(chatId, 'Option ' + event.replace(event.charAt(0), event.charAt(0).toLocaleUpperCase()) + ' for bike ' + bike.bike_number + ' successfully updated to ' + newValue + '.')
+      }
+    } else {
+      sentmsg = await bot.sendMessage(chatId, 'There was an error while trying to update Bike ' + bike.bike_number + '.')
+    }
+
+    await new Promise(resolve => setTimeout(resolve, 3000))
+
+    if ((await bot.getChat(chatId)).type != 'channel') {
+      bot.deleteMessage(
+        chatId,
+        msg.message_id)
+
+      bot.deleteMessage(
+        chatId,
+        sentmsg.message_id)
+      return
+    }
+
+    bot.deleteMessage(
+      chatId,
+      msg.message_id)
+  }
+}
+
+bot.on('channel_post', async (msg) => {
+  if (msg.chat.id == process.env.CHANNEL_ID) {
+    switch (true) {
+      case (/\/inspected (.+)/).test(msg.text):
+        await handleBikeEvent('inspection', process.env.CHANNEL_ID, msg)
+        break
+      case (/\/repaired (.+)/).test(msg.text):
+        await handleBikeEvent('repair', process.env.CHANNEL_ID, msg)
+        break
+      case ((/\/inspected/).test(msg.text) || (/\/repaired/).test(msg.text)): {
+        const sentmsg = await bot.sendMessage(
+          process.env.CHANNEL_ID,
+          'You need to provide a bike ID.'
+        )
+
+        await new Promise(resolve => setTimeout(resolve, 3000))
+
+        bot.deleteMessage(
+          process.env.CHANNEL_ID,
+          sentmsg.message_id)
+
+        bot.deleteMessage(
+          process.env.CHANNEL_ID,
+          msg.message_id)
+      }
+
+        break
+
+      default:
+        break
+    }
+  }
+}
+)
+
+bot.onText(/\/repaired (.+)/, async (msg, match) => {
+  if (msg.chat.id == process.env.CHAT_ID) {
+    await handleBikeEvent('repair', process.env.CHAT_ID, msg)
+  }
+})
+
+bot.onText(/\/inspected (.+)/, async (msg, match) => {
+  if (msg.chat.id == process.env.CHAT_ID) {
+    await handleBikeEvent('inspection', process.env.CHAT_ID, msg)
+  }
+})
+
+bot.onText(/(\/repaired *|\/inspected *)/, async (msg, match) => {
+  if (msg.chat.id == process.env.CHAT_ID) {
+    const sentmsg = await bot.sendMessage(process.env.CHAT_ID, 'You need to provide a Bike ID.')
+
+    await new Promise(resolve => setTimeout(resolve, 3000))
+
+    await bot.deleteMessage(process.env.CHAT_ID, sentmsg.message_id)
+    await bot.deleteMessage(process.env.CHAT_ID, msg.message_id)
+  }
+})
+
 doUpdate()
+doBikesCheck()
+setInterval(doBikesCheck, process.env.POLLING_INTERVAL * 1000 * 60 * 24)
 setInterval(doUpdate, process.env.POLLING_INTERVAL * 1000)

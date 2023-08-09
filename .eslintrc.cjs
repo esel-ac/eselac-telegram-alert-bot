@@ -9,7 +9,8 @@ module.exports = {
     sourceType: 'module'
   },
   rules: {
-    "camelcase": "off",
-    "eqeqeq": "off"
+    camelcase: 'off',
+    eqeqeq: 'off',
+    'no-unused-vars': 'warn'
   }
 }
