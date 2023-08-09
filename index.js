@@ -405,6 +405,10 @@ const handleBikeEvent = async (event = 'inspection', chatId = process.env.CHAT_I
       bot.deleteMessage(
         chatId,
         sentmsg.message_id)
+
+      bot.sendMessage(
+        process.env.CHANNEL_ID,
+        sentmsg.text)
       return
     }
 
