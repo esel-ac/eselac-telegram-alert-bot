@@ -116,7 +116,7 @@ const sendLiveLocation = async (bikenr, start = false) => {
   }
 }
 
-bot.onText(/\/follow_bike (.+)/, async (msg, match) => {
+bot.onText(/\/follow_bike \d\d\d\d *$/, async (msg, match) => {
   if (msg.chat.id == process.env.CHAT_ID) {
     if (intervalID) {
       bot.sendMessage(
@@ -150,20 +150,7 @@ bot.onText(/\/follow_bike (.+)/, async (msg, match) => {
   }
 })
 
-bot.onText(/^\/follow_bike$/, msg => {
-  if (msg.chat.id == process.env.CHAT_ID) {
-    if (intervalID) {
-      bot.sendMessage(
-        process.env.CHAT_ID,
-        'There is already one Live Location Tracking running. Telegram only allows one specific Live Location per user.'
-      )
-    } else {
-      bot.sendMessage(process.env.CHAT_ID, 'You need to provide a bike number.')
-    }
-  }
-})
-
-bot.onText(/\/stop/, (msg, match) => {
+bot.onText(/\/stop *.*/, (msg, match) => {
   if (msg.chat.id == process.env.CHAT_ID) {
     if (!intervalID) {
       bot.sendMessage(process.env.CHAT_ID, 'There is no Live Location running.')
@@ -181,7 +168,7 @@ bot.onText(/\/stop/, (msg, match) => {
   }
 })
 
-bot.onText(/\/ping/, async (msg, match) => {
+bot.onText(/\/ping *.*/, async (msg, match) => {
   if (msg.chat.id == process.env.CHAT_ID) {
     await bot.sendMessage(process.env.CHAT_ID, 'I am active in this chat.', {
       reply_to_message_id: msg.message_id
@@ -430,13 +417,13 @@ const handleBikeEvent = async (event = 'inspection', chatId = process.env.CHAT_I
 bot.on('channel_post', async (msg) => {
   if (msg.chat.id == process.env.CHANNEL_ID) {
     switch (true) {
-      case (/\/inspected (.+)/).test(msg.text):
+      case (/\/inspected \d\d\d\d( *$| .*$)/).test(msg.text):
         await handleBikeEvent('inspection', process.env.CHANNEL_ID, msg)
         break
-      case (/\/repaired (.+)/).test(msg.text):
+      case (/\/repaired \d\d\d\d( *$| .*$)/).test(msg.text):
         await handleBikeEvent('repair', process.env.CHANNEL_ID, msg)
         break
-      case ((/\/inspected/).test(msg.text) || (/\/repaired/).test(msg.text)): {
+      case (/\/repaired( *$| (?!\d\d\d\d( *$| .*$)$))|\/inspected( *$| (?!\d\d\d\d( *$| .*$)))/).test(msg.text): {
         const sentmsg = await bot.sendMessage(
           process.env.CHANNEL_ID,
           'You need to provide a bike ID.'
@@ -462,19 +449,19 @@ bot.on('channel_post', async (msg) => {
 }
 )
 
-bot.onText(/\/repaired (.+)/, async (msg, match) => {
+bot.onText(/\/repaired \d\d\d\d( *$| .*$)/, async (msg, match) => {
   if (msg.chat.id == process.env.CHAT_ID) {
     await handleBikeEvent('repair', process.env.CHAT_ID, msg)
   }
 })
 
-bot.onText(/\/inspected (.+)/, async (msg, match) => {
+bot.onText(/\/inspected \d\d\d\d( *$| .*$)/, async (msg, match) => {
   if (msg.chat.id == process.env.CHAT_ID) {
     await handleBikeEvent('inspection', process.env.CHAT_ID, msg)
   }
 })
 
-bot.onText(/(\/repaired *|\/inspected *)/, async (msg, match) => {
+bot.onText(/(\/repaired( *$| (?!\d\d\d\d( *$| .*$)))|\/inspected( *$| (?!\d\d\d\d( *$| .*$)))|\/follow_bike( *$| (?!\d\d\d\d *$)))/, async (msg, match) => {
   if (msg.chat.id == process.env.CHAT_ID) {
     const sentmsg = await bot.sendMessage(process.env.CHAT_ID, 'You need to provide a Bike ID.')
 
