@@ -131,20 +131,20 @@ bot.onText(/\/follow_bike \d\d\d\d *$/, async (msg, match) => {
         }
       }).then(res => res.json())
 
-      const bike = bikes.filter(e => e.bike_number == match[1])[0]
+      const bike = bikes.filter(e => e.bike_number == match[0].split(' ')[1])[0]
 
       if (!bike) {
         bot.sendMessage(
           process.env.CHAT_ID,
-          `Bike with number ${match[1]} not found.`
+          `Bike with number ${match[0].split(' ')[1]} not found.`
         )
       } else {
         bot.sendMessage(
           process.env.CHAT_ID,
-          `Sending of live locations for bike ${match[1]} started. Send /stop to stop.`
+          `Sending of live locations for bike ${match[0].split(' ')[1]} started. Send /stop to stop.`
         )
-        await sendLiveLocation(match[1], true)
-        intervalID = setInterval(sendLiveLocation, 60 * 1000, match[1])
+        await sendLiveLocation(match[0].split(' ')[1], true)
+        intervalID = setInterval(sendLiveLocation, 60 * 1000, match[0].split(' ')[1])
       }
     }
   }
@@ -301,9 +301,18 @@ const setOption = (option = 'inspection', text, set) => {
 const handleBikeEvent = async (event = 'inspection', chatId = process.env.CHAT_ID, msg) => {
   const match = msg.text.split(' ')
 
-  if ((event == 'inspection' || event == 'repair') && match[2] != null && match[2] != '') {
+  if ((event == 'inspection' || event == 'repair')) {
+    let found = 0
+    for (const m of match) {
+      if (match.indexOf(m) < 2 || m == '') {
+        continue
+      } else {
+        found = match.indexOf(m)
+        break
+      }
+    }
     const dateRegex = /^(0?[1-9]|[12][0-9]|3[01])[-.](0?[1-9]|1[012])[-.](19|20)?\d\d$/
-    if (!dateRegex.test(match[2])) {
+    if (found != 0 && !dateRegex.test(match[found])) {
       const sentmsg = await bot.sendMessage(chatId, 'The provided Date ' + match[2] + ' is not in a valid Date format. Please conform to dd.MM.yyyy.')
 
       await new Promise(resolve => setTimeout(resolve, 3000))
@@ -364,7 +373,16 @@ const handleBikeEvent = async (event = 'inspection', chatId = process.env.CHAT_I
 
     let newValue
     if (event == 'inspection' || event == 'repair') {
-      newValue = match[2] == null || match[2] == '' ? new Date().toLocaleDateString('de-DE') : match[2]
+      let found = 0
+      for (const m of match) {
+        if (match.indexOf(m) < 2 || m == '') {
+          continue
+        } else {
+          found = match.indexOf(m)
+          break
+        }
+      }
+      newValue = found != 0 ? match[found] : new Date().toLocaleDateString('de-DE')
     } else {
       newValue = match[2]
     }
