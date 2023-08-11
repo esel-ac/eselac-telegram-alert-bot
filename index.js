@@ -2,6 +2,8 @@ import dotenv from 'dotenv'
 import Parser from 'rss-parser'
 import TelegramBot from 'node-telegram-bot-api'
 import fetch from 'node-fetch'
+import { CronJob } from 'cron'
+
 dotenv.config()
 
 let intervalID
@@ -494,7 +496,8 @@ bot.onText(/(\/repaired( *$| (?!\d\d\d\d( *$| .*$)))|\/inspected( *$| (?!\d\d\d\
   }
 })
 
+const bikeCheckJob = new CronJob('0 12 * * *', doBikesCheck(), null, false, 'Europe/Berlin')
+
+bikeCheckJob.start()
 doUpdate()
-doBikesCheck()
-setInterval(doBikesCheck, process.env.POLLING_INTERVAL * 1000 * 60 * 24)
 setInterval(doUpdate, process.env.POLLING_INTERVAL * 1000)
