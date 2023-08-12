@@ -9,6 +9,7 @@ dotenv.config()
 let intervalID
 let locID
 let currLoc = { lat: 0.0, lng: 0.0, time: '' }
+let mentionCooldown = new Date(null)
 
 const parser = new Parser({
   headers: {
@@ -496,8 +497,30 @@ bot.onText(/(\/repaired( *$| (?!\d\d\d\d( *$| .*$)))|\/inspected( *$| (?!\d\d\d\
   }
 })
 
+const doTrackerCheck = async () => {
+  if (Date.now() - mentionCooldown >= 60 * 1000 * 60 * 2) {
+    let bikes = await fetch(process.env.ENDPOINT + 'mapdata', {
+      headers: {
+        Authorization: 'Token ' + process.env.ESEL_TOKEN,
+        Accept: 'application/json'
+      }
+    }).then(res => res.json())
+
+    bikes = bikes.filter((b) => b.trackers.length != 0)
+
+    if (bikes.every((b) => (Date.now() - Date.parse(b.trackers[0].last_reported)) > 60 * 1000 * process.env.TRACKER_OFFLINE_THRESHOLD_MINUTES)) {
+      const users = process.env.USERS_TO_MENTION.split(',').map((u) => '@' + u.trim()).join(' ')
+
+      bot.sendMessage(process.env.CHAT_ID, users + ' Tracker down!')
+      mentionCooldown = Date.now()
+    }
+  }
+}
+
 const bikeCheckJob = new CronJob('0 12 * * *', doBikesCheck(), null, false, 'Europe/Berlin')
 
 bikeCheckJob.start()
 doUpdate()
+doTrackerCheck()
 setInterval(doUpdate, process.env.POLLING_INTERVAL * 1000)
+setInterval(doTrackerCheck, process.env.POLLING_INTERVAL * 1000)
