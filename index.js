@@ -8,7 +8,7 @@ dotenv.config()
 
 let intervalID
 let locID
-let currLoc = { lat: 0.0, lng: 0.0, time: '' }
+let currLoc = { lat: 0, lng: 0, time: '' }
 let mentionCooldown = new Date(null)
 
 const parser = new Parser({
@@ -165,7 +165,7 @@ bot.onText(/\/stop *.*/, (msg, match) => {
         message_id: locID
       })
       locID = null
-      currLoc = { lat: 0.0, lng: 0.0, time: '' }
+      currLoc = { lat: 0, lng: 0, time: '' }
       bot.sendMessage(process.env.CHAT_ID, 'Live Location stopped.')
     }
   }
@@ -176,7 +176,8 @@ bot.onText(/\/ping *.*/, async (msg, match) => {
     await bot.sendMessage(process.env.CHAT_ID, 'I am active in this chat.', {
       reply_to_message_id: msg.message_id
     })
-    if (currLoc != { lat: 0.0, lng: 0.0, time: '' }) {
+
+    if (currLoc.lat != 0 && currLoc.lng != 0 && currLoc.time != '') {
       await bot.sendMessage(
         process.env.CHAT_ID,
         `The last location of this Live Location was at (${currLoc.lat}, ${currLoc.lng}) at ${currLoc.time}.`,
