@@ -518,6 +518,8 @@ const doTrackerCheck = async () => {
   }
 }
 
+bot.on('polling_error', (msg) => console.log(new Date(Date.now()).toLocaleString() + ': ' + msg))
+
 const bikeCheckJob = new CronJob('0 12 * * *', doBikesCheck(), null, false, 'Europe/Berlin')
 
 bikeCheckJob.start()
