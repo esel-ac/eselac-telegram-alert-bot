@@ -2,7 +2,7 @@ import dotenv from 'dotenv'
 import Parser from 'rss-parser'
 import TelegramBot from 'node-telegram-bot-api'
 import fetch from 'node-fetch'
-import { CronJob } from 'cron'
+import * as cron from 'node-cron'
 
 dotenv.config()
 
@@ -520,9 +520,8 @@ const doTrackerCheck = async () => {
 
 bot.on('polling_error', (msg) => console.log(new Date(Date.now()).toLocaleString() + ': ' + msg))
 
-const bikeCheckJob = new CronJob('0 12 * * *', doBikesCheck(), null, false, 'Europe/Berlin')
+cron.schedule('0 12 * * *', () => { doBikesCheck() }, { runOnInit: false, timezone: 'Europe/Berlin' })
 
-bikeCheckJob.start()
 doUpdate()
 doTrackerCheck()
 setInterval(doUpdate, process.env.POLLING_INTERVAL * 1000)
