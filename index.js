@@ -408,10 +408,16 @@ const handleBikeEvent = async (event = 'inspection', chatId = process.env.CHAT_I
     let sentmsg
 
     if (response.status == 200 && response.ok) {
-      if (event == 'inspection' || event == 'repair') {
-        sentmsg = await bot.sendMessage(chatId, 'Last ' + event.replace(event.charAt(0), event.charAt(0).toLocaleUpperCase()) + ' for Bike ' + bike.bike_number + ' successfully updated to ' + newValue + ' by ' + msg.from.first_name + '.')
+      let from
+      if ((await bot.getChat(chatId)).type == 'channel') {
+        from = msg.author_signature
       } else {
-        sentmsg = await bot.sendMessage(chatId, 'Option ' + event.replace(event.charAt(0), event.charAt(0).toLocaleUpperCase()) + ' for bike ' + bike.bike_number + ' successfully updated to ' + newValue + ' by ' + msg.from.first_name + '.')
+        from = msg.from.first_name
+      }
+      if (event == 'inspection' || event == 'repair') {
+        sentmsg = await bot.sendMessage(chatId, 'Last ' + event.replace(event.charAt(0), event.charAt(0).toLocaleUpperCase()) + ' for Bike ' + bike.bike_number + ' successfully updated to ' + newValue + ' by ' + from + '.')
+      } else {
+        sentmsg = await bot.sendMessage(chatId, 'Option ' + event.replace(event.charAt(0), event.charAt(0).toLocaleUpperCase()) + ' for bike ' + bike.bike_number + ' successfully updated to ' + newValue + ' by ' + from + '.')
       }
     } else {
       sentmsg = await bot.sendMessage(chatId, 'There was an error while trying to update Bike ' + bike.bike_number + '.')
@@ -441,6 +447,7 @@ const handleBikeEvent = async (event = 'inspection', chatId = process.env.CHAT_I
 }
 
 bot.on('channel_post', async (msg) => {
+  console.log(msg.chat.id)
   if (msg.chat.id == process.env.CHANNEL_ID) {
     switch (true) {
       case (/\/inspected \d\d\d\d( *$| .*$)/).test(msg.text):
