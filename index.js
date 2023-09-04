@@ -23,7 +23,7 @@ let lastUpdate = new Date()
 
 const doUpdate = async () => {
   const feed = await parser.parseURL(
-    process.env.ENDPOINT + 'logentryfeed?format=json'
+    process.env.ENDPOINT + 'maintenance/logentryfeed?format=json'
   )
   const relevant_items = feed.items.filter(e => {
     return (
@@ -34,7 +34,7 @@ const doUpdate = async () => {
   })
   if (relevant_items.length > 0) {
     // Obtain a copy of all bike locations, we're gonna need it later
-    const bikes = await fetch(process.env.ENDPOINT + 'mapdata', {
+    const bikes = await fetch(process.env.ENDPOINT + 'maintenance/mapdata', {
       headers: {
         Authorization: 'Token ' + process.env.ESEL_TOKEN,
         Accept: 'application/json'
@@ -75,7 +75,7 @@ const doUpdate = async () => {
 }
 
 const sendLiveLocation = async (bikenr, start = false) => {
-  const bikes = await fetch(process.env.ENDPOINT + 'mapdata', {
+  const bikes = await fetch(process.env.ENDPOINT + 'maintenance/mapdata', {
     headers: {
       Authorization: 'Token ' + process.env.ESEL_TOKEN,
       Accept: 'application/json'
@@ -127,7 +127,7 @@ bot.onText(/\/follow_bike \d\d\d\d *$/, async (msg, match) => {
         'There is already one Live Location Tracking running. Telegram only allows one specific Live Location per user.'
       )
     } else {
-      const bikes = await fetch(process.env.ENDPOINT + 'mapdata', {
+      const bikes = await fetch(process.env.ENDPOINT + 'maintenance/mapdata', {
         headers: {
           Authorization: 'Token ' + process.env.ESEL_TOKEN,
           Accept: 'application/json'
@@ -191,7 +191,7 @@ const doBikesCheck = async () => {
   let msg
   const bikeInspections = []
 
-  let bikes = await fetch(process.env.ENDPOINT + 'mapdata', {
+  let bikes = await fetch(process.env.ENDPOINT + 'maintenance/mapdata', {
     headers: {
       Authorization: 'Token ' + process.env.ESEL_TOKEN,
       Accept: 'application/json'
@@ -302,6 +302,166 @@ const setOption = (option = 'inspection', text, set) => {
  * @param {TelegramBot.ChatId} chatId
  * @param {TelegramBot.Message} msg
  */
+const handleAPIEvent = async (event, chatId = process.env.CHAT_ID, msg) => {
+  const match = msg.text.split(' ')
+
+  switch (event) {
+    case 'changeLockCode': {
+      const bikes = await fetch(process.env.ENDPOINT + 'maintenance/mapdata', {
+        headers: {
+          Authorization: 'Token ' + process.env.ESEL_TOKEN,
+          Accept: 'application/json'
+        }
+      }).then(async res => res.json())
+
+      const bike = bikes.filter(e => e.bike_number == match[1])[0]
+
+      if (!bike) {
+        const sentmsg = await bot.sendMessage(
+          chatId,
+              `Bike with number ${match[1]} not found.`
+        )
+
+        await new Promise(resolve => setTimeout(resolve, 3000))
+
+        bot.deleteMessage(
+          chatId,
+          sentmsg.message_id)
+
+        bot.deleteMessage(
+          chatId,
+          msg.message_id)
+      } else {
+        const lockResponse = await fetch(process.env.ENDPOINT + 'lock/get_lock_from_bike_number', {
+          method: 'POST',
+          headers: {
+            Authorization: 'Token ' + process.env.ESEL_TOKEN,
+            'Content-Type': 'application/json',
+            Accept: 'application/json'
+          },
+          body: JSON.stringify({ bike_number: bike.bike_number })
+        }).then(res => res.json())
+
+        let sentmsg
+
+        if (lockResponse.success) {
+          const lockId = lockResponse.data.lock.pk
+
+          const changeResponse = await fetch(process.env.ENDPOINT + 'lock/' + lockId + '/change_code', {
+            method: 'POST',
+            headers: {
+              Authorization: 'Token ' + process.env.ESEL_TOKEN,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ code: match[2] })
+          }).then(res => res.json())
+
+          if (changeResponse.success) {
+            let from
+
+            if ((await bot.getChat(chatId)).type == 'channel') {
+              from = msg.author_signature
+            } else {
+              from = msg.from.first_name
+            }
+
+            sentmsg = await bot.sendMessage(chatId, 'Unlock code for the lock of Bike ' + bike.bike_number + ' successfully updated by ' + from + '.')
+          } else {
+            sentmsg = await bot.sendMessage(chatId, 'There was an error while trying to update the unlock code for the lock of bike ' + bike.bike_number + '.')
+          }
+        } else {
+          sentmsg = await bot.sendMessage(chatId, 'There was an error while trying to fetch the lock of bike ' + bike.bike_number + '.')
+        }
+
+        await new Promise(resolve => setTimeout(resolve, 3000))
+
+        if ((await bot.getChat(chatId)).type != 'channel') {
+          bot.deleteMessage(
+            chatId,
+            msg.message_id)
+
+          bot.deleteMessage(
+            chatId,
+            sentmsg.message_id)
+
+          bot.sendMessage(
+            process.env.CHANNEL_ID,
+            sentmsg.text)
+          return
+        }
+
+        bot.deleteMessage(
+          chatId,
+          msg.message_id)
+      }
+    }
+      break
+    case 'getLockCode': {
+      const bikes = await fetch(process.env.ENDPOINT + 'maintenance/mapdata', {
+        headers: {
+          Authorization: 'Token ' + process.env.ESEL_TOKEN,
+          Accept: 'application/json'
+        }
+      }).then(async res => res.json())
+
+      const bike = bikes.filter(e => e.bike_number == match[1])[0]
+
+      if (!bike) {
+        const sentmsg = await bot.sendMessage(
+          chatId,
+                `Bike with number ${match[1]} not found.`
+        )
+
+        await new Promise(resolve => setTimeout(resolve, 3000))
+
+        bot.deleteMessage(
+          chatId,
+          sentmsg.message_id)
+
+        bot.deleteMessage(
+          chatId,
+          msg.message_id)
+      } else {
+        const lockResponse = await fetch(process.env.ENDPOINT + 'lock/get_lock_from_bike_number', {
+          method: 'POST',
+          headers: {
+            Authorization: 'Token ' + process.env.ESEL_TOKEN,
+            'Content-Type': 'application/json',
+            Accept: 'application/json'
+          },
+          body: JSON.stringify({ bike_number: bike.bike_number })
+        }).then(res => res.json())
+
+        let sentmsg
+
+        if (lockResponse.success) {
+          sentmsg = await bot.sendMessage(chatId, 'The code of bike ' + bike.bike_number + ' is ' + lockResponse.data.lock.unlock_key + '.')
+        } else {
+          sentmsg = await bot.sendMessage(chatId, 'There was an error while trying to fetch the lock of bike ' + bike.bike_number + '.')
+        }
+
+        await new Promise(resolve => setTimeout(resolve, 3000))
+
+        bot.deleteMessage(
+          chatId,
+          msg.message_id)
+
+        bot.deleteMessage(
+          chatId,
+          sentmsg.message_id)
+      }
+    }
+      break
+    default:
+      break
+  }
+}
+
+/**
+ * @param {String} event
+ * @param {TelegramBot.ChatId} chatId
+ * @param {TelegramBot.Message} msg
+ */
 const handleBikeEvent = async (event = 'inspection', chatId = process.env.CHAT_ID, msg) => {
   const match = msg.text.split(' ')
 
@@ -332,7 +492,7 @@ const handleBikeEvent = async (event = 'inspection', chatId = process.env.CHAT_I
     }
   }
 
-  const bikes = await fetch(process.env.ENDPOINT + 'mapdata', {
+  const bikes = await fetch(process.env.ENDPOINT + 'maintenance/mapdata', {
     headers: {
       Authorization: 'Token ' + process.env.ESEL_TOKEN,
       Accept: 'application/json'
@@ -447,7 +607,6 @@ const handleBikeEvent = async (event = 'inspection', chatId = process.env.CHAT_I
 }
 
 bot.on('channel_post', async (msg) => {
-  console.log(msg.chat.id)
   if (msg.chat.id == process.env.CHANNEL_ID) {
     switch (true) {
       case (/\/inspected \d\d\d\d( *$| .*$)/).test(msg.text):
@@ -456,7 +615,13 @@ bot.on('channel_post', async (msg) => {
       case (/\/repaired \d\d\d\d( *$| .*$)/).test(msg.text):
         await handleBikeEvent('repair', process.env.CHANNEL_ID, msg)
         break
-      case (/\/repaired( *$| (?!\d\d\d\d( *$| .*$)$))|\/inspected( *$| (?!\d\d\d\d( *$| .*$)))/).test(msg.text): {
+      case (/\/change_code +\d\d\d\d +\d{4,}/).test(msg.text):
+        await handleAPIEvent('changeLockCode', process.env.CHANNEL_ID, msg)
+        break
+      case (/\/get_code +\d\d\d\d( *$| .*$)/).test(msg.text):
+        await handleAPIEvent('getLockCode', process.env.CHANNEL_ID, msg)
+        break
+      case (/\/repaired( *$| (?!\d\d\d\d( *$| .*$)$))|\/inspected( *$| (?!\d\d\d\d( *$| .*$)))|\/get_code( *$| (?!\d\d\d\d( *$| .*$)))/).test(msg.text): {
         const sentmsg = await bot.sendMessage(
           process.env.CHANNEL_ID,
           'You need to provide a bike ID.'
@@ -472,7 +637,23 @@ bot.on('channel_post', async (msg) => {
           process.env.CHANNEL_ID,
           msg.message_id)
       }
+        break
+      case (/\/change_code .*/).test(msg.text): {
+        const sentmsg = await bot.sendMessage(
+          process.env.CHANNEL_ID,
+          'You need to provide a bike ID and a new lock code with at least 4 digits.'
+        )
 
+        await new Promise(resolve => setTimeout(resolve, 3000))
+
+        bot.deleteMessage(
+          process.env.CHANNEL_ID,
+          sentmsg.message_id)
+
+        bot.deleteMessage(
+          process.env.CHANNEL_ID,
+          msg.message_id)
+      }
         break
 
       default:
@@ -494,7 +675,7 @@ bot.onText(/\/inspected \d\d\d\d( *$| .*$)/, async (msg, match) => {
   }
 })
 
-bot.onText(/(\/repaired( *$| (?!\d\d\d\d( *$| .*$)))|\/inspected( *$| (?!\d\d\d\d( *$| .*$)))|\/follow_bike( *$| (?!\d\d\d\d *$)))/, async (msg, match) => {
+bot.onText(/(\/repaired( *$| (?!\d\d\d\d( *$| .*$)))|\/inspected( *$| (?!\d\d\d\d( *$| .*$)))|\/follow_bike( *$| (?!\d\d\d\d *$)))|\/get_code( *$| (?!\d\d\d\d( *$| .*$)))/, async (msg, match) => {
   if (msg.chat.id == process.env.CHAT_ID) {
     const sentmsg = await bot.sendMessage(process.env.CHAT_ID, 'You need to provide a Bike ID.')
 
@@ -505,9 +686,40 @@ bot.onText(/(\/repaired( *$| (?!\d\d\d\d( *$| .*$)))|\/inspected( *$| (?!\d\d\d\
   }
 })
 
+bot.onText(/\/change_code ( *$|(?!\d\d\d\d +\d{4,}( *$| .*$)))/, async (msg, match) => {
+  if (msg.chat.id == process.env.CHAT_ID) {
+    const sentmsg = await bot.sendMessage(
+      process.env.CHAT_ID,
+      'You need to provide a bike ID and a new lock code with at least 4 digits.'
+    )
+
+    await new Promise(resolve => setTimeout(resolve, 3000))
+
+    bot.deleteMessage(
+      process.env.CHAT_ID,
+      sentmsg.message_id)
+
+    bot.deleteMessage(
+      process.env.CHAT_ID,
+      msg.message_id)
+  }
+})
+
+bot.onText(/\/change_code +\d\d\d\d +\d{4,}/, async (msg, match) => {
+  if (msg.chat.id == process.env.CHAT_ID) {
+    await handleAPIEvent('changeLockCode', process.env.CHAT_ID, msg)
+  }
+})
+
+bot.onText(/\/get_code +\d\d\d\d( *$| .*$)/, async (msg, match) => {
+  if (msg.chat.id == process.env.CHAT_ID) {
+    await handleAPIEvent('getLockCode', process.env.CHAT_ID, msg)
+  }
+})
+
 const doTrackerCheck = async () => {
   if (Date.now() - mentionCooldown >= 60 * 1000 * 60 * 2) {
-    let bikes = await fetch(process.env.ENDPOINT + 'mapdata', {
+    let bikes = await fetch(process.env.ENDPOINT + 'maintenance/mapdata', {
       headers: {
         Authorization: 'Token ' + process.env.ESEL_TOKEN,
         Accept: 'application/json'
