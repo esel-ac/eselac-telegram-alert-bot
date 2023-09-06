@@ -638,7 +638,7 @@ bot.on('channel_post', async (msg) => {
           msg.message_id)
       }
         break
-      case (/\/change_code .*/).test(msg.text): {
+      case (/\/change_code( .*$|$)/).test(msg.text): {
         const sentmsg = await bot.sendMessage(
           process.env.CHANNEL_ID,
           'You need to provide a bike ID and a new lock code with at least 4 digits.'
@@ -686,7 +686,7 @@ bot.onText(/(\/repaired( *$| (?!\d\d\d\d( *$| .*$)))|\/inspected( *$| (?!\d\d\d\
   }
 })
 
-bot.onText(/\/change_code ( *$|(?!\d\d\d\d +\d{4,}( *$| .*$)))/, async (msg, match) => {
+bot.onText(/\/change_code( *$|(?! \d\d\d\d +\d{4,}( *$| .*$)))/, async (msg, match) => {
   if (msg.chat.id == process.env.CHAT_ID) {
     const sentmsg = await bot.sendMessage(
       process.env.CHAT_ID,
