@@ -10,6 +10,7 @@ let intervalID
 let locID
 let currLoc = { lat: 0, lng: 0, time: '' }
 let mentionCooldown = new Date(null)
+let deadTrackerCooldown = new Date(null)
 
 const parser = new Parser({
   headers: {
@@ -732,7 +733,7 @@ bot.onText(/\/get_code +\d\d\d\d( *$| .*$)/, async (msg, match) => {
   }
 })
 
-const doTrackerCheck = async () => {
+const doAllTrackerOfflineCheck = async () => {
   if (Date.now() - mentionCooldown >= 60 * 1000 * 60 * 2) {
     let bikes = await fetch(process.env.ENDPOINT + 'maintenance/mapdata', {
       headers: {
@@ -752,11 +753,32 @@ const doTrackerCheck = async () => {
   }
 }
 
+const doTrackerDeadCheck = async () => {
+  if (Date.now() - deadTrackerCooldown >= 60 * 1000 * 60 * 2) {
+    let bikes = await fetch(process.env.ENDPOINT + 'maintenance/mapdata', {
+      headers: {
+        Authorization: 'Token ' + process.env.ESEL_TOKEN,
+        Accept: 'application/json'
+      }
+    }).then(res => res.json())
+
+    bikes = bikes.filter((b) => b.trackers.length != 0 && b.availability_status == 'available' && b.state == 'usable')
+
+    bikes.forEach(async b => {
+      if ((Date.now() - Date.parse(b.trackers[0].last_reported)) > 60 * 1000 * 60 * 24) { // 24h offline
+        deadTrackerCooldown = Date.now()
+        await bot.sendMessage(process.env.CHAT_ID, `Das Bike mit der Nummer ${b.bike_number} ist online, aber hat seit über einen Tag kein Tracker Update mehr gesendet!`)
+      }
+    })
+  }
+}
 bot.on('polling_error', (msg) => console.log(new Date(Date.now()).toLocaleString() + ': ' + msg))
 
 cron.schedule('0 12 * * *', () => { doBikesCheck() }, { runOnInit: false, timezone: 'Europe/Berlin' })
 
 doUpdate()
-doTrackerCheck()
+doAllTrackerOfflineCheck()
+doTrackerDeadCheck()
 setInterval(doUpdate, process.env.POLLING_INTERVAL * 1000)
-setInterval(doTrackerCheck, process.env.POLLING_INTERVAL * 1000)
+setInterval(doAllTrackerOfflineCheck, process.env.POLLING_INTERVAL * 1000)
+setInterval(doTrackerDeadCheck, process.env.POLLING_INTERVAL * 1000)
