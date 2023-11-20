@@ -516,6 +516,21 @@ const handleBikeEvent = async (event = 'inspection', chatId = process.env.CHAT_I
     bot.deleteMessage(
       chatId,
       msg.message_id)
+  } else if (!bike.wiki_link) {
+    const sentmsg = await bot.sendMessage(
+      chatId,
+          `Bike with number ${match[1]} has no wiki link provided in the Backend.`
+    )
+
+    await new Promise(resolve => setTimeout(resolve, 3000))
+
+    bot.deleteMessage(
+      chatId,
+      sentmsg.message_id)
+
+    bot.deleteMessage(
+      chatId,
+      msg.message_id)
   } else {
     const baseurl = bike.wiki_link.split('//')[1].split('/')[0]
 
