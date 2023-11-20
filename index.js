@@ -733,6 +733,29 @@ bot.onText(/\/get_code +\d\d\d\d( *$| .*$)/, async (msg, match) => {
   }
 })
 
+bot.onText(/\/get_todos */, async (msg, match) => { // only in Chat, not Channel
+  if (msg.chat.id == process.env.CHAT_ID) {
+    const allDocs = await fetch('https://wiki.esel.ac/api/documents.list',
+      {
+        method: 'POST',
+        headers:
+        {
+          Authorization: 'Bearer ' + process.env.WIKI_TOKEN,
+          'Content-Type': 'application/json',
+          Accept: 'application/json'
+        },
+        body: JSON.stringify({ offset: 0, limit: 100 }) // :)
+      }).then(res => res.json())
+
+    const toDoDocument = allDocs.data.filter(d => d.title.toLowerCase().includes('todos'))[0]
+
+    bot.sendMessage(process.env.CHAT_ID,
+      '```markdown\n' +
+    toDoDocument.text.replace(/\[(.+)\]\(.*?\)/g, '$1') + '```'
+      , { reply_to_message_id: msg.message_id, parse_mode: 'MarkdownV2' })
+  }
+})
+
 const doAllTrackerOfflineCheck = async () => {
   if (Date.now() - mentionCooldown >= 60 * 1000 * 60 * 2) {
     let bikes = await fetch(process.env.ENDPOINT + 'maintenance/mapdata', {
