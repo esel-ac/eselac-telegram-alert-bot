@@ -11,6 +11,8 @@ let locID
 let currLoc = { lat: 0, lng: 0, time: '' }
 let mentionCooldown = new Date(null)
 let deadTrackerCooldown = new Date(null)
+let bikeSubscriptions = []
+const lastSubscriptionsLocations = []
 
 const parser = new Parser({
   headers: {
@@ -691,7 +693,7 @@ bot.onText(/\/inspected \d\d\d\d( *$| .*$)/, async (msg, match) => {
   }
 })
 
-bot.onText(/(\/repaired( *$| (?!\d\d\d\d( *$| .*$)))|\/inspected( *$| (?!\d\d\d\d( *$| .*$)))|\/follow_bike( *$| (?!\d\d\d\d *$)))|\/get_code( *$| (?!\d\d\d\d( *$| .*$)))/, async (msg, match) => {
+bot.onText(/(\/repaired( *$| (?!\d\d\d\d( *$| .*$)))|\/inspected( *$| (?!\d\d\d\d( *$| .*$)))|\/follow_bike( *$| (?!\d\d\d\d *$))|\/get_code( *$| (?!\d\d\d\d( *$| .*$)))|\/subscribe( *$| (?!\d\d\d\d *$))|\/unsubscribe( *$| (?!\d\d\d\d *$)))/, async (msg, match) => {
   if (msg.chat.id == process.env.CHAT_ID) {
     const sentmsg = await bot.sendMessage(process.env.CHAT_ID, 'You need to provide a Bike ID.')
 
@@ -776,7 +778,7 @@ const doAllTrackerOfflineCheck = async () => {
   }
 }
 
-const doTrackerDeadCheck = async () => {
+const doTrackerDeadAndSubscriptionsCheck = async () => {
   if (Date.now() - deadTrackerCooldown >= 60 * 1000 * 60 * 2) {
     let bikes = await fetch(process.env.ENDPOINT + 'maintenance/mapdata', {
       headers: {
@@ -794,14 +796,90 @@ const doTrackerDeadCheck = async () => {
       }
     })
   }
+
+  if (bikeSubscriptions.length !== 0) {
+    const bikes = await fetch(process.env.ENDPOINT + 'maintenance/mapdata', {
+      headers: {
+        Authorization: 'Token ' + process.env.ESEL_TOKEN,
+        Accept: 'application/json'
+      }
+    }).then(async res => res.json())
+
+    for (const sub of bikeSubscriptions) {
+      const bike = bikes.filter(e => e.bike_number == sub.nr)[0]
+      const bikeSubscription = bikeSubscriptions.find(s => s.nr === sub.nr)
+
+      if (bikeSubscription !== null) {
+        if (bikeSubscription.lat !== bike.trackers[0].lat && bikeSubscription.lng !== bike.trackers[0].lng) {
+          bikeSubscriptions = bikeSubscriptions.filter(s => s !== bikeSubscription)
+          bikeSubscriptions.push({ nr: bike.bike_number, lat: bike.trackers[0].lat, lng: bike.trackers[0].lng })
+
+          await bot.sendMessage(process.env.CHAT_ID, `Neue Position von Bike ${sub.nr}:`)
+          await bot.sendLocation(process.env.CHAT_ID, bike.trackers[0].lat, bike.trackers[0].lng)
+        }
+      }
+    }
+  }
 }
+
+bot.onText(/\/subscribe +(\d\d\d\d)(?: *$| .*$)/, async (msg, match) => {
+  if (msg.chat.id == process.env.CHAT_ID) {
+    if (bikeSubscriptions.filter(s => s.nr === match[1]).length !== 0) {
+      await bot.sendMessage(process.env.CHAT_ID, `Das Bike mit der Nummer ${match[1]} ist bereits in der Liste der Subscriptions!`, { reply_to_message_id: msg.message_id })
+      return
+    }
+
+    const bikes = await fetch(process.env.ENDPOINT + 'maintenance/mapdata', {
+      headers: {
+        Authorization: 'Token ' + process.env.ESEL_TOKEN,
+        Accept: 'application/json'
+      }
+    }).then(async res => res.json())
+
+    const bike = bikes.filter(e => e.bike_number == match[1])[0]
+
+    if (!bike) {
+      const sentmsg = await bot.sendMessage(
+        process.env.CHAT_ID,
+        `Bike with number ${match[1]} not found.`
+      )
+
+      await new Promise(resolve => setTimeout(resolve, 3000))
+
+      bot.deleteMessage(
+        process.env.CHAT_ID,
+        sentmsg.message_id)
+
+      bot.deleteMessage(
+        process.env.CHAT_ID,
+        msg.message_id)
+    } else {
+      bikeSubscriptions.push({ nr: match[1], lat: bike.trackers[0].lat, lng: bike.trackers[0].lng })
+
+      await bot.sendMessage(process.env.CHAT_ID, `Bike mit der Nummer ${match[1]} der Liste der Subscriptions hinzugefügt. Schreibe \`/unsubscribe ${match[1]}\` zum Beenden. Aktuelle Position:`, { reply_to_message_id: msg.message_id, parse_mode: 'Markdown' })
+      await bot.sendLocation(process.env.CHAT_ID, bike.trackers[0].lat, bike.trackers[0].lng)
+    }
+  }
+})
+
+bot.onText(/\/unsubscribe +(\d\d\d\d)(?: *$| .*$)/, async (msg, match) => {
+  if (bikeSubscriptions.find(s => s.nr === match[1]) === null) {
+    await bot.sendMessage(process.env.CHAT_ID, `Das Bike mit der Nummer ${match[1]} ist nicht in der Liste der Subscriptions!`, { reply_to_message_id: msg.message_id })
+    return
+  }
+
+  bikeSubscriptions = bikeSubscriptions.filter(b => b.nr !== match[1])
+
+  await bot.sendMessage(process.env.CHAT_ID, `Bike mit der Nummer ${match[1]} aus der Liste der Subscriptions entfernt.`, { reply_to_message_id: msg.message_id })
+})
+
 bot.on('polling_error', (msg) => console.log(new Date(Date.now()).toLocaleString() + ': ' + msg))
 
 cron.schedule('0 12 * * *', () => { doBikesCheck() }, { runOnInit: false, timezone: 'Europe/Berlin' })
 
 doUpdate()
 doAllTrackerOfflineCheck()
-doTrackerDeadCheck()
+doTrackerDeadAndSubscriptionsCheck()
 setInterval(doUpdate, process.env.POLLING_INTERVAL * 1000)
 setInterval(doAllTrackerOfflineCheck, process.env.POLLING_INTERVAL * 1000)
-setInterval(doTrackerDeadCheck, process.env.POLLING_INTERVAL * 1000)
+setInterval(doTrackerDeadAndSubscriptionsCheck, process.env.POLLING_INTERVAL * 1000)
