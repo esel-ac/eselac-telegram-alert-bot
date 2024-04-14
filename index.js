@@ -814,7 +814,7 @@ const doTrackerDeadAndSubscriptionsCheck = async () => {
           bikeSubscriptions = bikeSubscriptions.filter(s => s !== bikeSubscription)
           bikeSubscriptions.push({ nr: bike.bike_number, lat: bike.trackers[0].lat, lng: bike.trackers[0].lng })
 
-          await bot.sendMessage(process.env.CHAT_ID, `Neue Position von Bike ${sub.nr}:`)
+          await bot.sendMessage(process.env.CHAT_ID, `Neue Position von Bike ${sub.nr}:\n(${new Date(bike.trackers[0].last_reported).toLocaleString('de-DE', { timeZoneName: 'short' })})`)
           await bot.sendLocation(process.env.CHAT_ID, bike.trackers[0].lat, bike.trackers[0].lng)
         }
       }
@@ -856,7 +856,7 @@ bot.onText(/\/subscribe +(\d\d\d\d)(?: *$| .*$)/, async (msg, match) => {
     } else {
       bikeSubscriptions.push({ nr: match[1], lat: bike.trackers[0].lat, lng: bike.trackers[0].lng })
 
-      await bot.sendMessage(process.env.CHAT_ID, `Bike mit der Nummer ${match[1]} der Liste der Subscriptions hinzugefügt. Schreibe \`/unsubscribe ${match[1]}\` zum Beenden. Aktuelle Position:`, { reply_to_message_id: msg.message_id, parse_mode: 'Markdown' })
+      await bot.sendMessage(process.env.CHAT_ID, `Bike mit der Nummer ${match[1]} der Liste der Subscriptions hinzugefügt. Schreibe \`/unsubscribe ${match[1]}\` zum Beenden. Aktuelle Position:\n(${new Date(bike.trackers[0].last_reported).toLocaleString('de-DE', { timeZoneName: 'short' })})`, { reply_to_message_id: msg.message_id, parse_mode: 'Markdown' })
       await bot.sendLocation(process.env.CHAT_ID, bike.trackers[0].lat, bike.trackers[0].lng)
     }
   }
