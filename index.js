@@ -56,7 +56,7 @@ const doUpdate = async () => {
             bikePK[1] +
             '&o=-5'
         }
-        bot.sendMessage(process.env.CHAT_ID, msg + bikeLocsLink, {
+        sendMessage(process.env.CHAT_ID, msg + bikeLocsLink, {
           parse_mode: 'HTML'
         })
         if (bikeId !== undefined) {
@@ -125,7 +125,7 @@ const sendLiveLocation = async (bikenr, start = false) => {
 bot.onText(/\/follow_bike \d\d\d\d *$/, async (msg, match) => {
   if (msg.chat.id == process.env.CHAT_ID) {
     if (intervalID) {
-      bot.sendMessage(
+      sendMessage(
         process.env.CHAT_ID,
         'There is already one Live Location Tracking running. Telegram only allows one specific Live Location per user.'
       )
@@ -140,12 +140,12 @@ bot.onText(/\/follow_bike \d\d\d\d *$/, async (msg, match) => {
       const bike = bikes.filter(e => e.bike_number == match[0].split(' ')[1])[0]
 
       if (!bike) {
-        bot.sendMessage(
+        sendMessage(
           process.env.CHAT_ID,
           `Bike with number ${match[0].split(' ')[1]} not found.`
         )
       } else {
-        bot.sendMessage(
+        sendMessage(
           process.env.CHAT_ID,
           `Sending of live locations for bike ${match[0].split(' ')[1]} started. Send /stop to stop.`
         )
@@ -159,7 +159,7 @@ bot.onText(/\/follow_bike \d\d\d\d *$/, async (msg, match) => {
 bot.onText(/\/stop *.*/, (msg, match) => {
   if (msg.chat.id == process.env.CHAT_ID) {
     if (!intervalID) {
-      bot.sendMessage(process.env.CHAT_ID, 'There is no Live Location running.')
+      sendMessage(process.env.CHAT_ID, 'There is no Live Location running.')
     } else {
       clearInterval(intervalID)
       intervalID = null
@@ -169,19 +169,19 @@ bot.onText(/\/stop *.*/, (msg, match) => {
       })
       locID = null
       currLoc = { lat: 0, lng: 0, time: '' }
-      bot.sendMessage(process.env.CHAT_ID, 'Live Location stopped.')
+      sendMessage(process.env.CHAT_ID, 'Live Location stopped.')
     }
   }
 })
 
 bot.onText(/\/ping *.*/, async (msg, match) => {
   if (msg.chat.id == process.env.CHAT_ID) {
-    await bot.sendMessage(process.env.CHAT_ID, 'I am active in this chat.', {
+    await sendMessage(process.env.CHAT_ID, 'I am active in this chat.', {
       reply_to_message_id: msg.message_id
     })
 
     if (currLoc.lat != 0 && currLoc.lng != 0 && currLoc.time != '') {
-      await bot.sendMessage(
+      await sendMessage(
         process.env.CHAT_ID,
         `The last location of this Live Location was at (${currLoc.lat}, ${currLoc.lng}) at ${currLoc.time}.`,
         { reply_to_message_id: locID }
@@ -244,7 +244,7 @@ const doBikesCheck = async () => {
   })
 
   if (bikeInspections.length > 0) {
-    await bot.sendMessage(process.env.CHANNEL_ID, msg, { parse_mode: 'Markdown' })
+    await sendMessage(process.env.CHANNEL_ID, msg, { parse_mode: 'Markdown' })
 
     bikeInspections.forEach(async (e) => {
       const bike = bikes.find((b) => b.bike_number == e.bike)
@@ -320,7 +320,7 @@ const handleAPIEvent = async (event, chatId = process.env.CHAT_ID, msg) => {
       const bike = bikes.filter(e => e.bike_number == match[1])[0]
 
       if (!bike) {
-        const sentmsg = await bot.sendMessage(
+        const sentmsg = await sendMessage(
           chatId,
               `Bike with number ${match[1]} not found.`
         )
@@ -368,12 +368,12 @@ const handleAPIEvent = async (event, chatId = process.env.CHAT_ID, msg) => {
               from = msg.from.first_name
             }
 
-            sentmsg = await bot.sendMessage(chatId, 'Unlock code for the lock of Bike ' + bike.bike_number + ' successfully updated by ' + from + '.')
+            sentmsg = await sendMessage(chatId, 'Unlock code for the lock of Bike ' + bike.bike_number + ' successfully updated by ' + from + '.')
           } else {
-            sentmsg = await bot.sendMessage(chatId, 'There was an error while trying to update the unlock code for the lock of bike ' + bike.bike_number + '.')
+            sentmsg = await sendMessage(chatId, 'There was an error while trying to update the unlock code for the lock of bike ' + bike.bike_number + '.')
           }
         } else {
-          sentmsg = await bot.sendMessage(chatId, 'There was an error while trying to fetch the lock of bike ' + bike.bike_number + '.')
+          sentmsg = await sendMessage(chatId, 'There was an error while trying to fetch the lock of bike ' + bike.bike_number + '.')
         }
 
         await new Promise(resolve => setTimeout(resolve, 3000))
@@ -387,7 +387,7 @@ const handleAPIEvent = async (event, chatId = process.env.CHAT_ID, msg) => {
             chatId,
             sentmsg.message_id)
 
-          bot.sendMessage(
+          sendMessage(
             process.env.CHANNEL_ID,
             sentmsg.text)
           return
@@ -410,7 +410,7 @@ const handleAPIEvent = async (event, chatId = process.env.CHAT_ID, msg) => {
       const bike = bikes.filter(e => e.bike_number == match[1])[0]
 
       if (!bike) {
-        const sentmsg = await bot.sendMessage(
+        const sentmsg = await sendMessage(
           chatId,
                 `Bike with number ${match[1]} not found.`
         )
@@ -438,9 +438,9 @@ const handleAPIEvent = async (event, chatId = process.env.CHAT_ID, msg) => {
         let sentmsg
 
         if (lockResponse.success) {
-          sentmsg = await bot.sendMessage(chatId, 'The code of bike ' + bike.bike_number + ' is ' + lockResponse.data.lock.unlock_key + '.')
+          sentmsg = await sendMessage(chatId, 'The code of bike ' + bike.bike_number + ' is ' + lockResponse.data.lock.unlock_key + '.')
         } else {
-          sentmsg = await bot.sendMessage(chatId, 'There was an error while trying to fetch the lock of bike ' + bike.bike_number + '.')
+          sentmsg = await sendMessage(chatId, 'There was an error while trying to fetch the lock of bike ' + bike.bike_number + '.')
         }
 
         await new Promise(resolve => setTimeout(resolve, 3000))
@@ -480,7 +480,7 @@ const handleBikeEvent = async (event = 'inspection', chatId = process.env.CHAT_I
     }
     const dateRegex = /^(0?[1-9]|[12][0-9]|3[01])[-.](0?[1-9]|1[012])[-.](19|20)?\d\d$/
     if (found != 0 && !dateRegex.test(match[found])) {
-      const sentmsg = await bot.sendMessage(chatId, 'The provided Date ' + match[2] + ' is not in a valid Date format. Please conform to dd.MM.yyyy.')
+      const sentmsg = await sendMessage(chatId, 'The provided Date ' + match[2] + ' is not in a valid Date format. Please conform to dd.MM.yyyy.')
 
       await new Promise(resolve => setTimeout(resolve, 3000))
 
@@ -505,7 +505,7 @@ const handleBikeEvent = async (event = 'inspection', chatId = process.env.CHAT_I
   const bike = bikes.filter(e => e.bike_number == match[1])[0]
 
   if (!bike) {
-    const sentmsg = await bot.sendMessage(
+    const sentmsg = await sendMessage(
       chatId,
           `Bike with number ${match[1]} not found.`
     )
@@ -520,7 +520,7 @@ const handleBikeEvent = async (event = 'inspection', chatId = process.env.CHAT_I
       chatId,
       msg.message_id)
   } else if (!bike.wiki_link) {
-    const sentmsg = await bot.sendMessage(
+    const sentmsg = await sendMessage(
       chatId,
           `Bike with number ${match[1]} has no wiki link provided in the Backend.`
     )
@@ -593,12 +593,12 @@ const handleBikeEvent = async (event = 'inspection', chatId = process.env.CHAT_I
         from = msg.from.first_name
       }
       if (event == 'inspection' || event == 'repair') {
-        sentmsg = await bot.sendMessage(chatId, 'Last ' + event.replace(event.charAt(0), event.charAt(0).toLocaleUpperCase()) + ' for Bike ' + bike.bike_number + ' successfully updated to ' + newValue + ' by ' + from + '.')
+        sentmsg = await sendMessage(chatId, 'Last ' + event.replace(event.charAt(0), event.charAt(0).toLocaleUpperCase()) + ' for Bike ' + bike.bike_number + ' successfully updated to ' + newValue + ' by ' + from + '.')
       } else {
-        sentmsg = await bot.sendMessage(chatId, 'Option ' + event.replace(event.charAt(0), event.charAt(0).toLocaleUpperCase()) + ' for bike ' + bike.bike_number + ' successfully updated to ' + newValue + ' by ' + from + '.')
+        sentmsg = await sendMessage(chatId, 'Option ' + event.replace(event.charAt(0), event.charAt(0).toLocaleUpperCase()) + ' for bike ' + bike.bike_number + ' successfully updated to ' + newValue + ' by ' + from + '.')
       }
     } else {
-      sentmsg = await bot.sendMessage(chatId, 'There was an error while trying to update Bike ' + bike.bike_number + '.')
+      sentmsg = await sendMessage(chatId, 'There was an error while trying to update Bike ' + bike.bike_number + '.')
     }
 
     await new Promise(resolve => setTimeout(resolve, 3000))
@@ -612,7 +612,7 @@ const handleBikeEvent = async (event = 'inspection', chatId = process.env.CHAT_I
         chatId,
         sentmsg.message_id)
 
-      bot.sendMessage(
+      sendMessage(
         process.env.CHANNEL_ID,
         sentmsg.text)
       return
@@ -640,7 +640,7 @@ bot.on('channel_post', async (msg) => {
         await handleAPIEvent('getLockCode', process.env.CHANNEL_ID, msg)
         break
       case (/\/repaired( *$| (?!\d\d\d\d( *$| .*$)$))|\/inspected( *$| (?!\d\d\d\d( *$| .*$)))|\/get_code( *$| (?!\d\d\d\d( *$| .*$)))/).test(msg.text): {
-        const sentmsg = await bot.sendMessage(
+        const sentmsg = await sendMessage(
           process.env.CHANNEL_ID,
           'You need to provide a bike ID.'
         )
@@ -657,7 +657,7 @@ bot.on('channel_post', async (msg) => {
       }
         break
       case (/\/change_code( .*$|$)/).test(msg.text): {
-        const sentmsg = await bot.sendMessage(
+        const sentmsg = await sendMessage(
           process.env.CHANNEL_ID,
           'You need to provide a bike ID and a new lock code with at least 4 digits.'
         )
@@ -695,7 +695,7 @@ bot.onText(/\/inspected \d\d\d\d( *$| .*$)/, async (msg, match) => {
 
 bot.onText(/(\/repaired( *$| (?!\d\d\d\d( *$| .*$)))|\/inspected( *$| (?!\d\d\d\d( *$| .*$)))|\/follow_bike( *$| (?!\d\d\d\d *$))|\/get_code( *$| (?!\d\d\d\d( *$| .*$)))|\/subscribe( *$| (?!\d\d\d\d *$))|\/unsubscribe( *$| (?!\d\d\d\d *$)))/, async (msg, match) => {
   if (msg.chat.id == process.env.CHAT_ID) {
-    const sentmsg = await bot.sendMessage(process.env.CHAT_ID, 'You need to provide a Bike ID.')
+    const sentmsg = await sendMessage(process.env.CHAT_ID, 'You need to provide a Bike ID.')
 
     await new Promise(resolve => setTimeout(resolve, 3000))
 
@@ -706,7 +706,7 @@ bot.onText(/(\/repaired( *$| (?!\d\d\d\d( *$| .*$)))|\/inspected( *$| (?!\d\d\d\
 
 bot.onText(/\/change_code( *$|(?! \d\d\d\d +\d{4,}( *$| .*$)))/, async (msg, match) => {
   if (msg.chat.id == process.env.CHAT_ID) {
-    const sentmsg = await bot.sendMessage(
+    const sentmsg = await sendMessage(
       process.env.CHAT_ID,
       'You need to provide a bike ID and a new lock code with at least 4 digits.'
     )
@@ -751,7 +751,7 @@ bot.onText(/\/get_todos */, async (msg, match) => { // only in Chat, not Channel
 
     const toDoDocument = allDocs.data.filter(d => d.title.toLowerCase().includes('todos'))[0]
 
-    bot.sendMessage(process.env.CHAT_ID,
+    sendMessage(process.env.CHAT_ID,
       '```markdown\n' +
     toDoDocument.text.replace(/\[(.+)\]\(.*?\)/g, '$1') + '```'
       , { reply_to_message_id: msg.message_id, parse_mode: 'MarkdownV2' })
@@ -772,7 +772,7 @@ const doAllTrackerOfflineCheck = async () => {
     if (bikes.every((b) => (Date.now() - Date.parse(b.trackers[0].last_reported)) > 60 * 1000 * process.env.TRACKER_OFFLINE_THRESHOLD_MINUTES)) {
       const users = process.env.USERS_TO_MENTION.split(',').map((u) => '@' + u.trim()).join(' ')
 
-      bot.sendMessage(process.env.CHAT_ID, users + ' Tracker down!')
+      sendMessage(process.env.CHAT_ID, users + ' Tracker down!')
       mentionCooldown = Date.now()
     }
   }
@@ -792,7 +792,7 @@ const doTrackerDeadAndSubscriptionsCheck = async () => {
     bikes.forEach(async b => {
       if ((Date.now() - Date.parse(b.trackers[0].last_reported)) > 60 * 1000 * 60 * 24) { // 24h offline
         deadTrackerCooldown = Date.now()
-        await bot.sendMessage(process.env.CHAT_ID, `Das Bike mit der Nummer ${b.bike_number} ist online, aber hat seit über einen Tag kein Tracker Update mehr gesendet!`)
+        await sendMessage(process.env.CHAT_ID, `Das Bike mit der Nummer ${b.bike_number} ist online, aber hat seit über einen Tag kein Tracker Update mehr gesendet!`)
       }
     })
   }
@@ -814,7 +814,7 @@ const doTrackerDeadAndSubscriptionsCheck = async () => {
           bikeSubscriptions = bikeSubscriptions.filter(s => s !== bikeSubscription)
           bikeSubscriptions.push({ nr: bike.bike_number, lat: bike.trackers[0].lat, lng: bike.trackers[0].lng })
 
-          await bot.sendMessage(process.env.CHAT_ID, `Neue Position von Bike ${sub.nr}:\n(${new Date(bike.trackers[0].last_reported).toLocaleString('de-DE', { timeZoneName: 'short' })})`)
+          await sendMessage(process.env.CHAT_ID, `Neue Position von Bike ${sub.nr}:\n(${new Date(bike.trackers[0].last_reported).toLocaleString('de-DE', { timeZoneName: 'short' })})`)
           await bot.sendLocation(process.env.CHAT_ID, bike.trackers[0].lat, bike.trackers[0].lng)
         }
       }
@@ -825,7 +825,7 @@ const doTrackerDeadAndSubscriptionsCheck = async () => {
 bot.onText(/\/subscribe +(\d\d\d\d)(?: *$| .*$)/, async (msg, match) => {
   if (msg.chat.id == process.env.CHAT_ID) {
     if (bikeSubscriptions.filter(s => s.nr === match[1]).length !== 0) {
-      await bot.sendMessage(process.env.CHAT_ID, `Das Bike mit der Nummer ${match[1]} ist bereits in der Liste der Subscriptions!`, { reply_to_message_id: msg.message_id })
+      await sendMessage(process.env.CHAT_ID, `Das Bike mit der Nummer ${match[1]} ist bereits in der Liste der Subscriptions!`, { reply_to_message_id: msg.message_id })
       return
     }
 
@@ -839,7 +839,7 @@ bot.onText(/\/subscribe +(\d\d\d\d)(?: *$| .*$)/, async (msg, match) => {
     const bike = bikes.filter(e => e.bike_number == match[1])[0]
 
     if (!bike) {
-      const sentmsg = await bot.sendMessage(
+      const sentmsg = await sendMessage(
         process.env.CHAT_ID,
         `Bike with number ${match[1]} not found.`
       )
@@ -856,7 +856,7 @@ bot.onText(/\/subscribe +(\d\d\d\d)(?: *$| .*$)/, async (msg, match) => {
     } else {
       bikeSubscriptions.push({ nr: match[1], lat: bike.trackers[0].lat, lng: bike.trackers[0].lng })
 
-      await bot.sendMessage(process.env.CHAT_ID, `Bike mit der Nummer ${match[1]} der Liste der Subscriptions hinzugefügt. Schreibe \`/unsubscribe ${match[1]}\` zum Beenden. Aktuelle Position:\n(${new Date(bike.trackers[0].last_reported).toLocaleString('de-DE', { timeZoneName: 'short' })})`, { reply_to_message_id: msg.message_id, parse_mode: 'Markdown' })
+      await sendMessage(process.env.CHAT_ID, `Bike mit der Nummer ${match[1]} der Liste der Subscriptions hinzugefügt. Schreibe \`/unsubscribe ${match[1]}\` zum Beenden. Aktuelle Position:\n(${new Date(bike.trackers[0].last_reported).toLocaleString('de-DE', { timeZoneName: 'short' })})`, { reply_to_message_id: msg.message_id, parse_mode: 'Markdown' })
       await bot.sendLocation(process.env.CHAT_ID, bike.trackers[0].lat, bike.trackers[0].lng)
     }
   }
@@ -864,14 +864,59 @@ bot.onText(/\/subscribe +(\d\d\d\d)(?: *$| .*$)/, async (msg, match) => {
 
 bot.onText(/\/unsubscribe +(\d\d\d\d)(?: *$| .*$)/, async (msg, match) => {
   if (bikeSubscriptions.find(s => s.nr === match[1]) === null) {
-    await bot.sendMessage(process.env.CHAT_ID, `Das Bike mit der Nummer ${match[1]} ist nicht in der Liste der Subscriptions!`, { reply_to_message_id: msg.message_id })
+    await sendMessage(process.env.CHAT_ID, `Das Bike mit der Nummer ${match[1]} ist nicht in der Liste der Subscriptions!`, { reply_to_message_id: msg.message_id })
     return
   }
 
   bikeSubscriptions = bikeSubscriptions.filter(b => b.nr !== match[1])
 
-  await bot.sendMessage(process.env.CHAT_ID, `Bike mit der Nummer ${match[1]} aus der Liste der Subscriptions entfernt.`, { reply_to_message_id: msg.message_id })
+  await sendMessage(process.env.CHAT_ID, `Bike mit der Nummer ${match[1]} aus der Liste der Subscriptions entfernt.`, { reply_to_message_id: msg.message_id })
 })
+
+const sendMessage = async (id, msg, args = {}) => {
+  const splitMessage = msg.split('\n').map(l => `${l}\n`)
+  const messages = []
+
+  // check message max length
+  if (msg.length > 4095) {
+    let message = ''
+    for (const line of splitMessage) {
+      if (msg.includes('```')) { // consider markdown code messages
+        if (message.length + 3 + line.length > 4095) {
+          messages.push(message + '```')
+          message = '```markdown\n' + line
+        } else {
+          message += line
+        }
+      } else {
+        if (message.length + line.length > 4095) {
+          messages.push(message)
+          message = line
+        } else {
+          message += line
+        }
+      }
+    }
+    messages.push(message)
+  } else {
+    messages.push(msg)
+  }
+
+  try {
+    let first
+    for (const message of messages) {
+      if (messages.indexOf(message) === 0) {
+        first = await bot.sendMessage(id, message, args)
+      } else {
+        await bot.sendMessage(id, message, args)
+      }
+    }
+    return first
+  } catch (e) {
+    console.error('Error while sending message', e)
+    return 0
+  }
+}
 
 bot.on('polling_error', (msg) => console.log(new Date(Date.now()).toLocaleString() + ': ' + msg))
 
