@@ -1,10 +1,11 @@
 {
   "name": "eselac-bot",
-  "version": "0.0.1",
+  "version": "1.0.0",
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "prepare": "husky"
   },
   "type": "module",
   "author": "",
@@ -17,10 +18,20 @@
     "rss-parser": "^3.13.0"
   },
   "devDependencies": {
-    "eslint": "^8.44.0",
+    "@eslint/js": "^9.1.1",
+    "@types/node": "^20.12.8",
+    "@types/node-cron": "^3.0.11",
+    "@types/node-telegram-bot-api": "^0.64.6",
+    "@types/xml2js": "^0.4.14",
+    "eslint": "^8.57.0",
     "eslint-config-standard": "^17.1.0",
     "eslint-plugin-import": "^2.27.5",
     "eslint-plugin-n": "^16.0.1",
-    "eslint-plugin-promise": "^6.1.1"
+    "eslint-plugin-promise": "^6.1.1",
+    "globals": "^15.1.0",
+    "husky": "^9.0.11",
+    "typescript": "^5.4.5",
+    "typescript-eslint": "^7.8.0",
+    "xml2js": "^0.6.2"
   }
 }

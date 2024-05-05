@@ -1,0 +1,89 @@
+#!/usr/bin/env sh
+. "$(dirname -- "$0")/_/husky.sh"
+
+versionupdate() {
+    CURR=$(node -p "require('./package.json').version")
+    IFS=. read -r major minor patch <<<"$CURR"
+    case $1 in
+    m)
+        {
+            ((++major))
+            minor=0
+            patch=0
+        }
+        break
+        ;;
+    i)
+        {
+            ((++minor))
+            patch=0
+        }
+        break
+        ;;
+    p)
+        {
+            ((++patch))
+        }
+        break
+        ;;
+    esac
+    printf -v CURR '%d.%d.%d' "$major" "$minor" "$patch"
+
+    if sh -c ": >/dev/tty" >/dev/null 2>/dev/null; then
+        npx json -I -f package.json -e "this.version=\"$CURR\""
+        npx json -I -f package-lock.json -e "this.version=\"$CURR\"; this.packages[\"\"].version=\"$CURR\""
+    else
+        npx json -q -I -f package.json -e "this.version=\"$CURR\""
+        npx json -q -I -f package-lock.json -e "this.version=\"$CURR\"; this.packages[\"\"].version=\"$CURR\""
+    fi
+    
+    echo -e "v$CURR" >.husky/VERSION
+    git add package.json package-lock.json
+    exit 0
+}
+
+while true; do
+    if sh -c ": >/dev/tty" >/dev/null 2>/dev/null; then
+        exec </dev/tty
+        read -p $'\n#################\n# SEMVER HELPER #\n#################\n\nDo you wish to increment the package version? [y/n] ' yn
+    else
+        trap "exit 1" EXIT
+        yn=$(git gui--askpass "SEMVER HELPER: Do you wish to increment the package version? [y/n]")
+    fi
+    trap - EXIT
+
+    case $yn in
+    [Yy]*)
+        {
+            while true; do
+                if sh -c ": >/dev/tty" >/dev/null 2>/dev/null; then
+                    read -p "Do you wish to increment the MAJOR (M), MINOR (I) or PATCH (P) digit? [m/i/p] " mip
+                else
+                    trap "exit 1" EXIT
+                    mip=$(git gui--askpass "Do you wish to increment the MAJOR (M), MINOR (I) or PATCH (P) digit? [m/i/p]")
+                fi
+                trap - EXIT
+
+                case $mip in
+                [Mm]*)
+                    versionupdate m
+                    break
+                    ;;
+                [Ii]*)
+                    versionupdate i
+                    break
+                    ;;
+                [Pp]*)
+                    versionupdate p
+                    break
+                    ;;
+                *) echo "Please make a choice." ;;
+                esac
+            done
+        }
+        break
+        ;;
+    [Nn]*) exit 0 ;;
+    *) echo "Please make a choice." ;;
+    esac
+done
