@@ -10,5 +10,6 @@
         "strict": true,
         "moduleResolution": "NodeNext",
         "esModuleInterop": true,
+        "allowSyntheticDefaultImports": true
     }
 }
