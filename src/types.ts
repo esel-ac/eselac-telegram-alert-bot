@@ -1,14 +1,7 @@
-export interface BikeResponse {
-    bike_id: string
-    bike_number: string
-    state: "usable" | "broken" | "in_repair" | "missing"
-    availability_status: "disabled" | "in_use" | "available"
-    internal_note: string
-    wiki_link: string | null
-    trackers: TrackerResponse[]
-    lock: LockResponse
-    lat: number
-    lng: number
+interface TrackerTypeResponse {
+    name: string
+    battery_voltage_warning?: number
+    battery_voltage_critical?: number
 }
 
 interface TrackerResponse {
@@ -17,7 +10,7 @@ interface TrackerResponse {
     internal: boolean
     last_reported: string
     tracker_type: TrackerTypeResponse
-    tracker_status: "active" | "inactive" | "missing" | "decommissioned"
+    tracker_status: 'active' | 'inactive' | 'missing' | 'decommissioned'
     api_key: string
     mac_adress: string | null
     last_location_reported: string
@@ -25,10 +18,9 @@ interface TrackerResponse {
     lng: number
 }
 
-interface TrackerTypeResponse {
+interface LockTypeResponse {
     name: string
-    battery_voltage_warning?: number
-    battery_voltage_critical?: number
+    form_factor: string
 }
 
 interface LockResponse {
@@ -38,13 +30,17 @@ interface LockResponse {
     lock_id: string
 }
 
-interface LockTypeResponse {
-    name: string
-    form_factor: string
-}
-
-export interface DocumentResponse {
-    data: DocumentDataResponse | null
+export interface BikeResponse {
+    bike_id: string
+    bike_number: string
+    state: 'usable' | 'broken' | 'in_repair' | 'missing'
+    availability_status: 'disabled' | 'in_use' | 'available'
+    internal_note: string
+    wiki_link: string | null
+    trackers: TrackerResponse[]
+    lock: LockResponse
+    lat: number
+    lng: number
 }
 
 interface DocumentDataResponse {
@@ -56,18 +52,22 @@ interface DocumentDataResponse {
     emoji: string,
     text: string,
     urlId: string,
-    collaborators: any[],
+    collaborators: Record<string, unknown>[],
     pinned: boolean,
     template: boolean,
     templateId: string,
     revision: number,
     createdAt: string,
-    createdBy: any,
+    createdBy: Record<string, unknown>[],
     updatedAt: string,
-    updatedBy: any,
+    updatedBy: Record<string, unknown>[],
     publishedAt: string,
     archivedAt: string,
     deletedAt: string
+}
+
+export interface DocumentResponse {
+    data: DocumentDataResponse | null
 }
 
 export interface LockFromBikeNumberResponse {
@@ -79,7 +79,7 @@ export interface LockFromBikeNumberResponse {
 
 export interface DocumentListResponse {
     data: DocumentDataResponse[] | null
-    policies: any[]
+    policies: Record<string, unknown>[]
     pagination: {
         limit: number
         offset: number
@@ -88,5 +88,5 @@ export interface DocumentListResponse {
 
 export interface DocumentUpdateResponse {
     data: DocumentDataResponse | null
-    policies: any[]
+    policies: Record<string, unknown>[]
 }
