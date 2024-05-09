@@ -1,6 +1,6 @@
 {
   "name": "eselac-bot",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "",
   "main": "index.js",
   "scripts": {
@@ -19,7 +19,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.2.0",
-    "@types/node": "^20.12.8",
+    "@types/node": "^20.12.11",
     "@types/node-cron": "^3.0.11",
     "@types/node-telegram-bot-api": "^0.64.6",
     "@types/xml2js": "^0.4.14",

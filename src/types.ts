@@ -90,3 +90,22 @@ export interface DocumentUpdateResponse {
     data: DocumentDataResponse | null
     policies: Record<string, unknown>[]
 }
+
+export interface LiveLocation {
+    msgId: number
+    intervalId: number
+    lat: number
+    lng: number
+    time: Date
+}
+
+export interface BikeSubscription {
+    id: number
+    lat: number | null
+    lng: number | null
+}
+
+export interface State {
+    subscriptions: BikeSubscription[]
+    liveLocation: LiveLocation | null
+}

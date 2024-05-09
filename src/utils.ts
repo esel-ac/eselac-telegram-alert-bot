@@ -1,4 +1,9 @@
-import { BikeResponse, DocumentListResponse, DocumentResponse, DocumentUpdateResponse, LockFromBikeNumberResponse } from './types.js'
+import TelegramBot from 'node-telegram-bot-api'
+import { bot } from './commands.js'
+import { StateHandler } from './state.js'
+import { BikeResponse, DocumentListResponse, DocumentResponse, DocumentUpdateResponse, LockFromBikeNumberResponse, State } from './types.js'
+
+const stateHandler = new StateHandler()
 
 export const fetchBikes = async (endpoint: string, token: string): Promise<BikeResponse[]> => {
   const response: Response = await fetch(endpoint + 'maintenance/mapdata', {
@@ -182,5 +187,370 @@ export const updateWikiDocument = async (baseurl: string, token: string, docId: 
     const error: Error = new Error(response.statusText)
     await Promise.reject(error)
     return { data: null, policies: [] }
+  }
+}
+
+export const sendLiveLocation = async (bikenr: number, start:boolean = false, interval?: number): Promise<void> => {
+  const bikes: BikeResponse[] = await fetchBikes(process.env.ENDPOINT ?? '', process.env.ESEL_TOKEN ?? '')
+
+  const bike = bikes.filter(e => Number(e.bike_number) === bikenr)[0]
+
+  if (start && interval !== undefined) {
+    const msg = await bot.sendLocation(
+      process.env.CHAT_ID ?? 0,
+      bike.trackers[0].lat,
+      bike.trackers[0].lng,
+      { live_period: 86400 }
+    )
+
+    await stateHandler.updateLiveLocation(msg.message_id, bike.trackers[0].lat, bike.trackers[0].lng, new Date(Date.parse(bike.trackers[0].last_reported)), interval)
+  } else {
+    const currState: State = await stateHandler.getState()
+
+    if (
+      currState.liveLocation != null &&
+      bike.trackers[0].lat !== currState.liveLocation.lat &&
+      bike.trackers[0].lng !== currState.liveLocation.lng
+    ) {
+      bot.editMessageLiveLocation(bike.trackers[0].lat, bike.trackers[0].lng, {
+        chat_id: process.env.CHAT_ID,
+        message_id: currState.liveLocation.msgId
+      })
+
+      await stateHandler.updateLiveLocation(currState.liveLocation.msgId, bike.trackers[0].lat, bike.trackers[0].lng, new Date(Date.parse(bike.trackers[0].last_reported)), interval)
+    }
+  }
+}
+
+export const handleAPIEvent = async (event: string, chatId: string = process.env.CHAT_ID ?? '', msg: TelegramBot.Message): Promise<void> => {
+  const match = msg.text?.split(' ')
+
+  if (match !== undefined) {
+    switch (event) {
+      case 'changeLockCode': {
+        const bikes: BikeResponse[] = await fetchBikes(process.env.ENDPOINT ?? '', process.env.ESEL_TOKEN ?? '')
+
+        const bike = bikes.filter(e => e.bike_number === match[1])[0]
+
+        if (!bike) {
+          const sentmsg: TelegramBot.Message | null = (await sendMessage(
+            chatId,
+          `Bike with number ${match[1]} not found.`
+          ))[0]
+
+          if (sentmsg != null) {
+            await new Promise(resolve => setTimeout(resolve, 3000))
+
+            bot.deleteMessage(
+              chatId,
+              sentmsg.message_id)
+
+            bot.deleteMessage(
+              chatId,
+              msg.message_id)
+          }
+        } else {
+          const lockResponse = await fetchLock(process.env.ENDPOINT ?? '', process.env.ESEL_TOKEN ?? '', bike.bike_number)
+
+          let sentmsg: TelegramBot.Message | null
+
+          if (lockResponse.success && lockResponse.data != null) {
+            const lockId = lockResponse.data.lock.pk
+
+            const changeResponse: { success: boolean } = await changeLockCode(process.env.ENDPOINT ?? '', process.env.ESEL_TOKEN ?? '', match[2], lockId)
+
+            if (changeResponse.success) {
+              let from: string = ''
+
+              if ((await bot.getChat(chatId)).type === 'channel') {
+                from = msg.author_signature ?? ''
+              } else {
+                if (msg.from !== undefined) {
+                  from = msg.from.first_name
+                }
+              }
+
+              sentmsg = (await sendMessage(chatId, 'Unlock code for the lock of Bike ' + bike.bike_number + ' successfully updated by ' + from + '.'))[0]
+            } else {
+              sentmsg = (await sendMessage(chatId, 'There was an error while trying to update the unlock code for the lock of bike ' + bike.bike_number + '.'))[0]
+            }
+          } else {
+            sentmsg = (await sendMessage(chatId, 'There was an error while trying to fetch the lock of bike ' + bike.bike_number + '.'))[0]
+          }
+
+          await new Promise(resolve => setTimeout(resolve, 3000))
+
+          if ((await bot.getChat(chatId)).type !== 'channel') {
+            bot.deleteMessage(
+              chatId,
+              msg.message_id)
+
+            if (sentmsg != null) {
+              bot.deleteMessage(
+                chatId,
+                sentmsg.message_id)
+
+              if (sentmsg.text !== undefined) {
+                sendMessage(
+                  process.env.CHANNEL_ID ?? '',
+                  sentmsg.text)
+              }
+            }
+            return
+          }
+
+          bot.deleteMessage(
+            chatId,
+            msg.message_id)
+        }
+      }
+        break
+      case 'getLockCode': {
+        const bikes: BikeResponse[] = await fetchBikes(process.env.ENDPOINT ?? '', process.env.ESEL_TOKEN ?? '')
+
+        const bike = bikes.filter(e => e.bike_number === match[1])[0]
+
+        if (!bike) {
+          const sentmsg = (await sendMessage(
+            chatId,
+          `Bike with number ${match[1]} not found.`
+          ))[0]
+
+          await new Promise(resolve => setTimeout(resolve, 3000))
+
+          if (sentmsg != null) {
+            bot.deleteMessage(
+              chatId,
+              sentmsg.message_id)
+          }
+
+          bot.deleteMessage(
+            chatId,
+            msg.message_id)
+        } else {
+          const lockResponse: LockFromBikeNumberResponse = await fetchLock(process.env.ENDPOINT ?? '', process.env.ESEL_TOKEN ?? '', bike.bike_number)
+
+          let sentmsg: TelegramBot.Message | null
+
+          if (lockResponse.success && lockResponse.data != null) {
+            sentmsg = (await sendMessage(chatId, 'The code of bike ' + bike.bike_number + ' is ' + lockResponse.data.lock.unlock_key + '.'))[0]
+          } else {
+            sentmsg = (await sendMessage(chatId, 'There was an error while trying to fetch the lock of bike ' + bike.bike_number + '.'))[0]
+          }
+
+          await new Promise(resolve => setTimeout(resolve, 3000))
+
+          bot.deleteMessage(
+            chatId,
+            msg.message_id)
+
+          if (sentmsg != null) {
+            bot.deleteMessage(
+              chatId,
+              sentmsg.message_id)
+          }
+        }
+      }
+        break
+      default:
+        break
+    }
+  }
+}
+
+export const handleBikeEvent = async (event: string = 'inspection', chatId: TelegramBot.ChatId = process.env.CHAT_ID ?? '', msg: TelegramBot.Message): Promise<void> => {
+  const match = msg.text?.split(' ')
+
+  if (match != null) {
+    if ((event === 'inspection' || event === 'repair')) {
+      let found = 0
+      for (const m of match) {
+        if (match.indexOf(m) < 2 || m === '') {
+          continue
+        } else {
+          found = match.indexOf(m)
+          break
+        }
+      }
+      const dateRegex = /^(0?[1-9]|[12][0-9]|3[01])[-.](0?[1-9]|1[012])[-.](19|20)?\d\d$/
+      if (found !== 0 && !dateRegex.test(match[found])) {
+        const sentmsg: TelegramBot.Message | null = (await sendMessage(chatId, 'The provided Date ' + match[2] + ' is not in a valid Date format. Please conform to dd.MM.yyyy.'))[0]
+
+        await new Promise(resolve => setTimeout(resolve, 3000))
+
+        if (sentmsg != null) {
+          bot.deleteMessage(
+            chatId,
+            sentmsg.message_id)
+        }
+
+        bot.deleteMessage(
+          chatId,
+          msg.message_id)
+        return
+      }
+    }
+
+    const bikes = await fetchBikes(process.env.ENDPOINT ?? '', process.env.ESEL_TOKEN ?? '')
+
+    const bike = bikes.filter(e => e.bike_number === match[1])[0]
+
+    if (!bike) {
+      const sentmsg: TelegramBot.Message | null = (await sendMessage(
+        chatId,
+      `Bike with number ${match[1]} not found.`
+      ))[0]
+
+      await new Promise(resolve => setTimeout(resolve, 3000))
+
+      if (sentmsg != null) {
+        bot.deleteMessage(
+          chatId,
+          sentmsg.message_id)
+      }
+
+      bot.deleteMessage(
+        chatId,
+        msg.message_id)
+    } else if (!bike.wiki_link) {
+      const sentmsg: TelegramBot.Message | null = (await sendMessage(
+        chatId,
+      `Bike with number ${match[1]} has no wiki link provided in the Backend.`
+      ))[0]
+
+      await new Promise(resolve => setTimeout(resolve, 3000))
+
+      if (sentmsg != null) {
+        bot.deleteMessage(
+          chatId,
+          sentmsg.message_id)
+      }
+
+      bot.deleteMessage(
+        chatId,
+        msg.message_id)
+    } else {
+      const baseurl = bike.wiki_link.split('//')[1].split('/')[0]
+
+      const bikeDocs: DocumentListResponse = await fetchWikiDocumentList(baseurl, process.env.WIKI_TOKEN ?? '')
+
+      const relevantBikeDoc = bikeDocs.data?.find(b => b.title.includes(bike.bike_number))
+
+      if (relevantBikeDoc !== undefined) {
+        const relevantBikeDocId = relevantBikeDoc.id
+        const relevantBikeDocText = relevantBikeDoc.text
+
+        let newValue
+        if (event === 'inspection' || event === 'repair') {
+          let found = 0
+          for (const m of match) {
+            if (match.indexOf(m) < 2 || m === '') {
+              continue
+            } else {
+              found = match.indexOf(m)
+              break
+            }
+          }
+          newValue = found !== 0 ? match[found] : new Date().toLocaleDateString('de-DE')
+        } else {
+          newValue = match[2]
+        }
+
+        const replaceText = setOption(event, relevantBikeDocText, newValue)
+
+        const response = await updateWikiDocument(baseurl, process.env.WIKI_TOKEN ?? '', relevantBikeDocId, replaceText)
+
+        let sentmsg: TelegramBot.Message | null
+
+        if (response.data != null) {
+          let from: string = ''
+
+          if ((await bot.getChat(chatId)).type === 'channel') {
+            from = msg.author_signature ?? ''
+          } else {
+            if (msg.from !== undefined) {
+              from = msg.from.first_name
+            }
+          }
+          if (event === 'inspection' || event === 'repair') {
+            sentmsg = (await sendMessage(chatId, 'Last ' + event.replace(event.charAt(0), event.charAt(0).toLocaleUpperCase()) + ' for Bike ' + bike.bike_number + ' successfully updated to ' + newValue + ' by ' + from + '.'))[0]
+          } else {
+            sentmsg = (await sendMessage(chatId, 'Option ' + event.replace(event.charAt(0), event.charAt(0).toLocaleUpperCase()) + ' for bike ' + bike.bike_number + ' successfully updated to ' + newValue + ' by ' + from + '.'))[0]
+          }
+        } else {
+          sentmsg = (await sendMessage(chatId, 'There was an error while trying to update Bike ' + bike.bike_number + '.'))[0]
+        }
+
+        await new Promise(resolve => setTimeout(resolve, 3000))
+
+        if ((await bot.getChat(chatId)).type !== 'channel') {
+          bot.deleteMessage(
+            chatId,
+            msg.message_id)
+
+          if (sentmsg != null) {
+            bot.deleteMessage(
+              chatId,
+              sentmsg.message_id)
+
+            if (sentmsg.text !== undefined) {
+              sendMessage(
+                process.env.CHANNEL_ID ?? '',
+                sentmsg.text)
+            }
+          }
+          return
+        }
+
+        bot.deleteMessage(
+          chatId,
+          msg.message_id)
+      }
+    }
+  }
+}
+
+export const sendMessage = async (id: TelegramBot.ChatId, msg: string, args: Record<string, unknown> = {}): Promise<Array<TelegramBot.Message | null>> => {
+  const splitMessage = msg.split('\n').map(l => `${l}\n`)
+  const messages = []
+
+  // check message max length
+  if (msg.length > 4095) {
+    let message = ''
+    for (const line of splitMessage) {
+      if (msg.includes('```')) { // consider markdown code messages
+        if (message.length + 3 + line.length > 4095) {
+          messages.push(message + '```')
+          message = '```markdown\n' + line
+        } else {
+          message += line
+        }
+      } else {
+        if (message.length + line.length > 4095) {
+          messages.push(message)
+          message = line
+        } else {
+          message += line
+        }
+      }
+    }
+    messages.push(message)
+  } else {
+    messages.push(msg)
+  }
+
+  try {
+    let first: TelegramBot.Message | null = null
+    for (const message of messages) {
+      if (messages.indexOf(message) === 0) {
+        first = await bot.sendMessage(id, message, args)
+      } else {
+        await bot.sendMessage(id, message, args)
+      }
+    }
+    return [first]
+  } catch (e) {
+    console.error('Error while sending message', e)
+    return [null]
   }
 }
