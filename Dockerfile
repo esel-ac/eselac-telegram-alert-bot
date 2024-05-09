@@ -2,6 +2,7 @@
 FROM node:alpine
 WORKDIR /usr/app
 COPY ./ /usr/app
-RUN npm install
 
-CMD ["node", "index.js"]
+RUN npm install && npx tsc
+
+CMD ["node", "./out/bot.js"]
