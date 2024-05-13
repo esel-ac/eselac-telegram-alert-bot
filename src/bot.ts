@@ -1,3 +1,4 @@
+import moment from 'moment-timezone'
 import * as cron from 'node-cron'
 import Parser from 'rss-parser'
 import { bot } from './commands.js'
@@ -5,8 +6,11 @@ import { StateHandler } from './state.js'
 import { BikeResponse, State } from './types.js'
 import { fetchBikes, fetchWikiDocument, getOption, sendMessage } from './utils.js'
 
-let mentionCooldown = new Date(0)
-let deadTrackerCooldown = new Date(0)
+moment.tz.setDefault('Europe/Berlin')
+moment.locale('de-DE')
+
+let mentionCooldown: moment.Moment = moment()
+let deadTrackerCooldown: moment.Moment = moment()
 
 const parser = new Parser({
   headers: {
@@ -15,20 +19,16 @@ const parser = new Parser({
   }
 })
 
-let lastUpdate = new Date()
-const stateHandler = new StateHandler()
+let lastUpdate: moment.Moment = moment()
+const stateHandler: StateHandler = new StateHandler()
 
 const doUpdate = async () => {
   const feed = await parser.parseURL(
     process.env.ENDPOINT + 'maintenance/logentryfeed?format=json'
   )
-  const relevantItems = feed.items.filter(e => {
-    return (
-      ((e.content ?? '').indexOf('moved above threshold without Rent') >= 0 ||
-        (e.content ?? '').indexOf('geofence') >= 0) &&
-      new Date(e.isoDate as string) > lastUpdate
-    )
-  })
+  const relevantItems = feed.items.filter(e =>
+    ((e.content ?? '').includes('moved above threshold without Rent') || (e.content ?? '').includes('geofence')) &&
+    moment(e.isoDate as string).isAfter(lastUpdate))
   if (relevantItems.length > 0) {
     // Obtain a copy of all bike locations, we're gonna need it later
     const bikes: BikeResponse[] = await fetchBikes(process.env.ENDPOINT ?? '', process.env.ESEL_TOKEN ?? '')
@@ -62,9 +62,9 @@ const doUpdate = async () => {
       })
   }
   lastUpdate = relevantItems
-    .map(e => new Date(e.isoDate as string))
+    .map(e => moment(e.isoDate as string))
     .reduce((a, b) => {
-      return a < b ? b : a
+      return a.isBefore(b) ? b : a
     }, lastUpdate) // Give maximum or keep current last update
 }
 
@@ -80,7 +80,7 @@ const doBikesCheck = async () => {
   for (const b of bikes) {
     if (b.wiki_link != null) {
       const baseurl = b.wiki_link.split('//')[1].split('/')[0]
-      let date: Date = new Date(0)
+      let date: moment.Moment = moment()
 
       const document = await fetchWikiDocument(baseurl, process.env.WIKI_TOKEN ?? '', b.wiki_link.split('/')[b.wiki_link.split('/').length - 1])
 
@@ -91,10 +91,10 @@ const doBikesCheck = async () => {
         const month = parseInt(inspection[1])
         const year = inspection[2].length === 2 ? parseInt(inspection[2]) + 2000 : parseInt(inspection[2])
 
-        date = new Date(year, month - 1, day)
+        date = moment([year, month - 1, day])
       }
 
-      const lastInspectionTimeDiff = Math.floor((Date.now() - date.getMilliseconds()) / (1000 * 60 * 60 * 24))
+      const lastInspectionTimeDiff: number = moment().diff(date, 'days')
 
       if (lastInspectionTimeDiff >= Number(process.env.BIKE_INSPECTION_THRESHOLD)) {
         bikeInspections.push({ bike: b.bike_number, time: lastInspectionTimeDiff })
@@ -124,16 +124,16 @@ const doBikesCheck = async () => {
 }
 
 const doAllTrackerOfflineCheck = async (): Promise<void> => {
-  if ((Date.now() - mentionCooldown.getMilliseconds()) >= 60 * 1000 * 60 * 2) {
+  if (moment().diff(mentionCooldown, 'hours') >= 2) {
     let bikes: BikeResponse[] = await fetchBikes(process.env.ENDPOINT ?? '', process.env.ESEL_TOKEN ?? '')
 
     bikes = bikes.filter((b) => b.trackers.length !== 0)
 
-    if (bikes.every((b) => (Date.now() - Date.parse(b.trackers[0].last_reported)) > 60 * 1000 * Number(process.env.TRACKER_OFFLINE_THRESHOLD_MINUTES))) {
+    if (bikes.every((b) => moment().diff(moment(b.trackers[0].last_reported), 'minutes') > Number(process.env.TRACKER_OFFLINE_THRESHOLD_MINUTES))) {
       const users = (process.env.USERS_TO_MENTION ?? '').split(',').map((u) => '@' + u.trim()).join(' ')
 
       sendMessage(process.env.CHAT_ID ?? '', users + ' Tracker down!')
-      mentionCooldown = new Date(Date.now())
+      mentionCooldown = moment()
     }
   }
 }
@@ -141,14 +141,14 @@ const doAllTrackerOfflineCheck = async (): Promise<void> => {
 const doTrackerDeadAndSubscriptionsCheck = async (): Promise<void> => {
   const currState: State = await stateHandler.getState()
 
-  if (Date.now() - deadTrackerCooldown.getMilliseconds() >= 60 * 1000 * 60 * 2) {
+  if (moment().diff(deadTrackerCooldown, 'hours') >= 2) {
     let bikes: BikeResponse[] = await fetchBikes(process.env.ENDPOINT ?? '', process.env.ESEL_TOKEN ?? '')
 
     bikes = bikes.filter((b) => b.trackers.length !== 0 && b.availability_status === 'available' && b.state === 'usable')
 
     bikes.forEach(async b => {
-      if ((Date.now() - Date.parse(b.trackers[0].last_reported)) > 60 * 1000 * 60 * 24) { // 24h offline
-        deadTrackerCooldown = new Date(Date.now())
+      if (moment().diff(moment(b.trackers[0].last_reported), 'hours') >= 24) { // 24h offline
+        deadTrackerCooldown = moment()
         await sendMessage(process.env.CHAT_ID ?? '', `Das Bike mit der Nummer ${b.bike_number} ist online, aber hat seit über einen Tag kein Tracker Update mehr gesendet!`)
       }
     })
@@ -164,7 +164,7 @@ const doTrackerDeadAndSubscriptionsCheck = async (): Promise<void> => {
       if (sub.lat !== bike.trackers[0].lat && sub.lng !== bike.trackers[0].lng) {
         stateHandler.updateSubscription(sub.id, bike.trackers[0].lat, bike.trackers[0].lng)
 
-        await sendMessage(process.env.CHAT_ID ?? '', `Neue Position von Bike ${sub.id}:\n(${new Date(bike.trackers[0].last_reported).toLocaleString('de-DE', { timeZoneName: 'short' })})`)
+        await sendMessage(process.env.CHAT_ID ?? '', `Neue Position von Bike ${sub.id}:\n(${moment(bike.trackers[0].last_reported).format('HH:MM:ss – DD.MM.YY (zz)')})`)
         await bot.sendLocation(process.env.CHAT_ID ?? '', bike.trackers[0].lat, bike.trackers[0].lng)
       }
     }
@@ -173,7 +173,7 @@ const doTrackerDeadAndSubscriptionsCheck = async (): Promise<void> => {
 
 await stateHandler.getState()
 
-bot.on('polling_error', (msg) => console.error(new Date(Date.now()).toLocaleString() + ': ' + msg))
+bot.on('polling_error', (msg) => console.error(moment().format('YYYY-MM-DD - HH:MM:ss') + ': ' + msg))
 
 cron.schedule('0 12 * * *', () => { doBikesCheck() }, { runOnInit: false, timezone: 'Europe/Berlin' })
 

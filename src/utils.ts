@@ -1,7 +1,11 @@
+import moment from 'moment-timezone'
 import TelegramBot from 'node-telegram-bot-api'
 import { bot } from './commands.js'
 import { StateHandler } from './state.js'
 import { BikeResponse, DocumentListResponse, DocumentResponse, DocumentUpdateResponse, LockFromBikeNumberResponse, State } from './types.js'
+
+moment.tz.setDefault('Europe/Berlin')
+moment.locale('de-DE')
 
 const stateHandler = new StateHandler()
 
@@ -203,7 +207,7 @@ export const sendLiveLocation = async (bikenr: number, start:boolean = false, in
       { live_period: 86400 }
     )
 
-    await stateHandler.updateLiveLocation(msg.message_id, bike.trackers[0].lat, bike.trackers[0].lng, new Date(Date.parse(bike.trackers[0].last_reported)), interval)
+    await stateHandler.updateLiveLocation(msg.message_id, bike.trackers[0].lat, bike.trackers[0].lng, moment(bike.trackers[0].last_reported), interval)
   } else {
     const currState: State = await stateHandler.getState()
 
@@ -217,7 +221,7 @@ export const sendLiveLocation = async (bikenr: number, start:boolean = false, in
         message_id: currState.liveLocation.msgId
       })
 
-      await stateHandler.updateLiveLocation(currState.liveLocation.msgId, bike.trackers[0].lat, bike.trackers[0].lng, new Date(Date.parse(bike.trackers[0].last_reported)), interval)
+      await stateHandler.updateLiveLocation(currState.liveLocation.msgId, bike.trackers[0].lat, bike.trackers[0].lng, moment(bike.trackers[0].last_reported), interval)
     }
   }
 }
@@ -360,6 +364,8 @@ export const handleAPIEvent = async (event: string, chatId: string = process.env
 
 export const handleBikeEvent = async (event: string = 'inspection', chatId: TelegramBot.ChatId = process.env.CHAT_ID ?? '', msg: TelegramBot.Message): Promise<void> => {
   const match = msg.text?.split(' ')
+  const expectedDateFormats: string[] = ['DD.MM.YYYY', 'DD.MM.YY', 'D.M.YY', 'D.M.YYYY', 'DD.M.YY', 'DD.M.YYYY', 'D.MM.YY', 'D.MM.YYYY']
+  let validFormat: string = ''
 
   if (match != null) {
     if ((event === 'inspection' || event === 'repair')) {
@@ -372,9 +378,16 @@ export const handleBikeEvent = async (event: string = 'inspection', chatId: Tele
           break
         }
       }
-      const dateRegex = /^(0?[1-9]|[12][0-9]|3[01])[-.](0?[1-9]|1[012])[-.](19|20)?\d\d$/
-      if (found !== 0 && !dateRegex.test(match[found])) {
-        const sentmsg: TelegramBot.Message | null = (await sendMessage(chatId, 'The provided Date ' + match[2] + ' is not in a valid Date format. Please conform to dd.MM.yyyy.'))[0]
+
+      for (const format of expectedDateFormats) {
+        if (moment(match[found], format, true).isValid()) {
+          validFormat = format
+          break
+        }
+      }
+
+      if (found !== 0 && validFormat === '') {
+        const sentmsg: TelegramBot.Message | null = (await sendMessage(chatId, 'The provided Date ' + match[2] + ' is not in a valid Date format. Please conform to DD.MM.YYYY.'))[0]
 
         await new Promise(resolve => setTimeout(resolve, 3000))
 
@@ -440,7 +453,8 @@ export const handleBikeEvent = async (event: string = 'inspection', chatId: Tele
         const relevantBikeDocId = relevantBikeDoc.id
         const relevantBikeDocText = relevantBikeDoc.text
 
-        let newValue
+        let newValue: string = ''
+
         if (event === 'inspection' || event === 'repair') {
           let found = 0
           for (const m of match) {
@@ -451,7 +465,15 @@ export const handleBikeEvent = async (event: string = 'inspection', chatId: Tele
               break
             }
           }
-          newValue = found !== 0 ? match[found] : new Date().toLocaleDateString('de-DE')
+
+          for (const format of expectedDateFormats) {
+            if (moment(match[found], format, true).isValid()) {
+              validFormat = format
+              break
+            }
+          }
+
+          newValue = found !== 0 ? moment(match[found], validFormat, true).format('DD.MM.YYYY') : moment().format('DD.MM.YYYY')
         } else {
           newValue = match[2]
         }

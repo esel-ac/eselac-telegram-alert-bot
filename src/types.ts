@@ -96,7 +96,7 @@ export interface LiveLocation {
     intervalId: number
     lat: number
     lng: number
-    time: Date
+    time: moment.Moment
 }
 
 export interface BikeSubscription {

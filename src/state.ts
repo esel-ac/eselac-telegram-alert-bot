@@ -100,7 +100,7 @@ export class StateHandler {
     return currState.liveLocation
   }
 
-  public updateLiveLocation = async (msgId: number, lat: number, lng: number, time: Date, intervalId: number | null = null): Promise<void> => {
+  public updateLiveLocation = async (msgId: number, lat: number, lng: number, time: moment.Moment, intervalId: number | null = null): Promise<void> => {
     const currState: State = await this.getState()
 
     if (intervalId != null) {

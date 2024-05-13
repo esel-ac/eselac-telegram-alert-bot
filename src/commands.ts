@@ -1,8 +1,12 @@
 import dotenv from 'dotenv'
+import moment from 'moment-timezone'
 import TelegramBot from 'node-telegram-bot-api'
 import { StateHandler } from './state.js'
 import { BikeResponse, DocumentListResponse, LiveLocation, State } from './types.js'
 import { fetchBikes, fetchWikiDocumentList, handleAPIEvent, handleBikeEvent, sendLiveLocation, sendMessage } from './utils.js'
+
+moment.tz.setDefault('Europe/Berlin')
+moment.locale('de-DE')
 
 dotenv.config()
 
@@ -244,7 +248,7 @@ bot.onText(/\/subscribe +(\d\d\d\d)(?: *$| .*$)/, async (msg, match) => {
     } else {
       await stateHandler.subscribe(Number(match[1]), bike.trackers[0].lat, bike.trackers[0].lng)
 
-      await sendMessage(process.env.CHAT_ID ?? '', `Bike mit der Nummer ${match[1]} der Liste der Subscriptions hinzugefügt. Schreibe \`/unsubscribe ${match[1]}\` zum Beenden. Aktuelle Position:\n(${new Date(bike.trackers[0].last_reported).toLocaleString('de-DE', { timeZoneName: 'short' })})`, { reply_to_message_id: msg.message_id, parse_mode: 'Markdown' })
+      await sendMessage(process.env.CHAT_ID ?? '', `Bike mit der Nummer ${match[1]} der Liste der Subscriptions hinzugefügt. Schreibe \`/unsubscribe ${match[1]}\` zum Beenden. Aktuelle Position:\n(${moment(bike.trackers[0].last_reported).format('HH:MM:ss – DD.MM.YY (zz)')})`, { reply_to_message_id: msg.message_id, parse_mode: 'Markdown' })
       await bot.sendLocation(process.env.CHAT_ID ?? '', bike.trackers[0].lat, bike.trackers[0].lng)
     }
   }
