@@ -105,7 +105,33 @@ export interface BikeSubscription {
     lng: number | null
 }
 
+export interface Rent {
+    bikeNumber: string
+    finishUrl: string
+}
+
 export interface State {
     subscriptions: BikeSubscription[]
     liveLocation: LiveLocation | null
+    rents: Rent[]
+}
+
+export interface RentStartResponse {
+    url: string
+    id: number
+    bike: {
+        bike_number: string
+        lock_type: string
+    }
+    rent_start: string
+    rent_end: null
+    finish_url: string
+    unlock_url: string
+}
+
+export interface UnlockResponse {
+    success: boolean
+    data: {
+        unlock_key: string
+    }
 }

@@ -3,7 +3,7 @@ import moment from 'moment-timezone'
 import TelegramBot from 'node-telegram-bot-api'
 import { StateHandler } from './state.js'
 import { BikeResponse, DocumentListResponse, LiveLocation, State } from './types.js'
-import { fetchBikes, fetchWikiDocumentList, handleAPIEvent, handleBikeEvent, sendLiveLocation, sendMessage } from './utils.js'
+import { fetchWikiDocumentList, getBikeOrUndefined, handleAPIEvent, handleBikeEvent, sendLiveLocation, sendMessage } from './utils.js'
 
 moment.tz.setDefault('Europe/Berlin')
 moment.locale('de-DE')
@@ -23,11 +23,9 @@ bot.onText(/\/follow_bike \d\d\d\d *$/, async (msg, match) => {
         'There is already one Live Location Tracking running. Telegram only allows one specific Live Location per user.'
       )
     } else if (match != null) {
-      const bikes: BikeResponse[] = await fetchBikes(process.env.ENDPOINT ?? '', process.env.ESEL_TOKEN ?? '')
+      const bike: BikeResponse | undefined = await getBikeOrUndefined(match[0].split(' ')[1])
 
-      const bike = bikes.filter(e => e.bike_number === match[0].split(' ')[1])[0]
-
-      if (!bike) {
+      if (bike === undefined) {
         sendMessage(
           process.env.CHAT_ID ?? '',
             `Bike with number ${match[0].split(' ')[1]} not found.`
@@ -159,7 +157,7 @@ bot.onText(/\/inspected \d\d\d\d( *$| .*$)/, async (msg) => {
   }
 })
 
-bot.onText(/(\/repaired( *$| (?!\d\d\d\d( *$| .*$)))|\/inspected( *$| (?!\d\d\d\d( *$| .*$)))|\/follow_bike( *$| (?!\d\d\d\d *$))|\/get_code( *$| (?!\d\d\d\d( *$| .*$)))|\/subscribe( *$| (?!\d\d\d\d *$))|\/unsubscribe( *$| (?!\d\d\d\d *$)))/, async (msg) => {
+bot.onText(/(\/repaired( *$| (?!\d\d\d\d( *$| .*$)))|\/inspected( *$| (?!\d\d\d\d( *$| .*$)))|\/follow_bike( *$| (?!\d\d\d\d *$))|\/get_code( *$| (?!\d\d\d\d( *$| .*$)))|\/subscribe( *$| (?!\d\d\d\d *$))|\/unsubscribe( *$| (?!\d\d\d\d *$))\/rent( *$| (?!\d\d\d\d *$))\/finish_rent( *$| (?!\d\d\d\d *$)))/, async (msg) => {
   if (msg.chat.id === Number(process.env.CHAT_ID)) {
     const sentmsg: TelegramBot.Message | null = (await sendMessage(process.env.CHAT_ID ?? '', 'You need to provide a Bike ID.'))[0]
 
@@ -220,15 +218,14 @@ bot.onText(/\/get_todos */, async (msg) => { // only in Chat, not Channel
 
 bot.onText(/\/subscribe +(\d\d\d\d)(?: *$| .*$)/, async (msg, match) => {
   if (msg.chat.id === Number(process.env.CHAT_ID) && match != null) {
-    if (!(await stateHandler.subscribe(Number(match[1])))) {
+    if (!(await stateHandler.addSubscription(Number(match[1])))) {
       await sendMessage(process.env.CHAT_ID ?? '', `Das Bike mit der Nummer ${match[1]} ist bereits in der Liste der Subscriptions!`, { reply_to_message_id: msg.message_id })
       return
     }
-    const bikes: BikeResponse[] = await fetchBikes(process.env.ENDPOINT ?? '', process.env.ESEL_TOKEN ?? '')
 
-    const bike = bikes.filter(e => e.bike_number === match[1])[0]
+    const bike: BikeResponse | undefined = await getBikeOrUndefined(match[1])
 
-    if (!bike) {
+    if (bike === undefined) {
       const sentmsg: TelegramBot.Message | null = (await sendMessage(
         process.env.CHAT_ID ?? '',
           `Bike with number ${match[1]} not found.`
@@ -246,7 +243,7 @@ bot.onText(/\/subscribe +(\d\d\d\d)(?: *$| .*$)/, async (msg, match) => {
         process.env.CHAT_ID ?? '',
         msg.message_id)
     } else {
-      await stateHandler.subscribe(Number(match[1]), bike.trackers[0].lat, bike.trackers[0].lng)
+      await stateHandler.addSubscription(Number(match[1]), bike.trackers[0].lat, bike.trackers[0].lng)
 
       await sendMessage(process.env.CHAT_ID ?? '', `Bike mit der Nummer ${match[1]} der Liste der Subscriptions hinzugefügt. Schreibe \`/unsubscribe ${match[1]}\` zum Beenden. Aktuelle Position:\n(${moment(bike.trackers[0].last_reported).format('HH:MM:ss – DD.MM.YY (zz)')})`, { reply_to_message_id: msg.message_id, parse_mode: 'Markdown' })
       await bot.sendLocation(process.env.CHAT_ID ?? '', bike.trackers[0].lat, bike.trackers[0].lng)
@@ -256,13 +253,25 @@ bot.onText(/\/subscribe +(\d\d\d\d)(?: *$| .*$)/, async (msg, match) => {
 
 bot.onText(/\/unsubscribe +(\d\d\d\d)(?: *$| .*$)/, async (msg, match) => {
   if (match != null) {
-    if (!(await stateHandler.unsubscribe(Number(match[1])))) {
+    if (!(await stateHandler.removeSubscription(Number(match[1])))) {
       await sendMessage(process.env.CHAT_ID ?? '', `Das Bike mit der Nummer ${match[1]} ist nicht in der Liste der Subscriptions!`, { reply_to_message_id: msg.message_id })
       return
     }
 
-    await stateHandler.unsubscribe(Number(match[1]))
+    await stateHandler.removeSubscription(Number(match[1]))
 
     await sendMessage(process.env.CHAT_ID ?? '', `Bike mit der Nummer ${match[1]} aus der Liste der Subscriptions entfernt.`, { reply_to_message_id: msg.message_id })
+  }
+})
+
+bot.onText(/\/rent +\d\d\d\d( *$| .*$)/, async (msg) => {
+  if (msg.chat.id === Number(process.env.CHAT_ID)) {
+    await handleAPIEvent('startRent', process.env.CHAT_ID, msg)
+  }
+})
+
+bot.onText(/\/finish_rent +\d\d\d\d( *$| .*$)/, async (msg) => {
+  if (msg.chat.id === Number(process.env.CHAT_ID)) {
+    await handleAPIEvent('finishRent', process.env.CHAT_ID, msg)
   }
 })

@@ -10,7 +10,8 @@ export class StateHandler {
     this.path = './state'
     this.initialData = {
       liveLocation: null,
-      subscriptions: []
+      subscriptions: [],
+      rents: []
     }
   }
 
@@ -29,7 +30,8 @@ export class StateHandler {
           if (lat != null && lng != null) {
             await fs.writeFile(this.path, JSON.stringify({
               liveLocation: currState.liveLocation,
-              subscriptions: currState.subscriptions.concat({ id, lat, lng })
+              subscriptions: currState.subscriptions.concat({ id, lat, lng }),
+              rents: currState.rents
             }))
           }
           return true
@@ -41,10 +43,31 @@ export class StateHandler {
         } else {
           await fs.writeFile(this.path, JSON.stringify({
             liveLocation: currState.liveLocation,
-            subscriptions: currState.subscriptions.filter((s) => s.id !== id)
+            subscriptions: currState.subscriptions.filter((s) => s.id !== id),
+            rents: currState.rents
           }))
           return true
         }
+    }
+  }
+
+  private changeRents = async (type: 'add' | 'remove', bikeNumber: string, finishUrl?: string): Promise<void> => {
+    const currState: State = await this.getState()
+
+    switch (type) {
+      case 'add':
+        await fs.writeFile(this.path, JSON.stringify({
+          liveLocation: currState.liveLocation,
+          subscriptions: currState.subscriptions,
+          rents: currState.rents.concat({ bikeNumber, finishUrl: finishUrl ?? '' })
+        }))
+        break
+      case 'remove':
+        await fs.writeFile(this.path, JSON.stringify({
+          liveLocation: currState.liveLocation,
+          subscriptions: currState.subscriptions,
+          rents: currState.rents.filter(r => r.bikeNumber !== bikeNumber)
+        }))
     }
   }
 
@@ -66,16 +89,41 @@ export class StateHandler {
 
     await fs.writeFile(this.path, JSON.stringify({
       liveLocation: null,
-      subscriptions: currState.subscriptions
+      subscriptions: currState.subscriptions,
+      rents: currState.rents
     }))
   }
 
-  public subscribe = async (id: number, lat: number | null = null, lng: number | null = null): Promise<boolean> => {
+  public addSubscription = async (id: number, lat: number | null = null, lng: number | null = null): Promise<boolean> => {
     return this.changeSubscriptions('subscribe', id, lat, lng)
   }
 
-  public unsubscribe = async (id: number): Promise<boolean> => {
+  public removeSubscription = async (id: number): Promise<boolean> => {
     return this.changeSubscriptions('unsubscribe', id)
+  }
+
+  public addRent = async (bikeNumber: string, finishUrl: string): Promise<void> => {
+    if (!(await this.rentExists(bikeNumber))) {
+      this.changeRents('add', bikeNumber, finishUrl)
+    }
+  }
+
+  public removeRent = async (bikeNumber: string): Promise<void> => {
+    if (await this.rentExists(bikeNumber)) {
+      this.changeRents('remove', bikeNumber)
+    }
+  }
+
+  public rentExists = async (bikeNumber: string): Promise<boolean> => {
+    const currState: State = await this.getState()
+
+    return currState.rents.find(r => r.bikeNumber === bikeNumber) !== undefined
+  }
+
+  public getRentFinishUrl = async (bikeNumber: string): Promise<string> => {
+    const currState: State = await this.getState()
+
+    return currState.rents.find(r => r.bikeNumber === bikeNumber)?.finishUrl ?? ''
   }
 
   public updateSubscription = async (id: number, lat: number, lng: number): Promise<void> => {
@@ -89,7 +137,8 @@ export class StateHandler {
 
       await fs.writeFile(this.path, JSON.stringify({
         liveLocation: currState.liveLocation,
-        subscriptions: newSubs
+        subscriptions: newSubs,
+        rents: currState.rents
       }))
     }
   }
@@ -106,12 +155,14 @@ export class StateHandler {
     if (intervalId != null) {
       await fs.writeFile(this.path, JSON.stringify({
         liveLocation: { msgId, lat, lng, time, intervalId },
-        subscriptions: currState.subscriptions
+        subscriptions: currState.subscriptions,
+        rents: currState.rents
       }))
     } else {
       await fs.writeFile(this.path, JSON.stringify({
         liveLocation: { msgId, lat, lng, time, intervalId: currState.liveLocation?.intervalId },
-        subscriptions: currState.subscriptions
+        subscriptions: currState.subscriptions,
+        rents: currState.rents
       }))
     }
   }

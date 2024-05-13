@@ -2,7 +2,7 @@ import moment from 'moment-timezone'
 import TelegramBot from 'node-telegram-bot-api'
 import { bot } from './commands.js'
 import { StateHandler } from './state.js'
-import { BikeResponse, DocumentListResponse, DocumentResponse, DocumentUpdateResponse, LockFromBikeNumberResponse, State } from './types.js'
+import { BikeResponse, DocumentListResponse, DocumentResponse, DocumentUpdateResponse, LockFromBikeNumberResponse, RentStartResponse, State, UnlockResponse } from './types.js'
 
 moment.tz.setDefault('Europe/Berlin')
 moment.locale('de-DE')
@@ -232,11 +232,9 @@ export const handleAPIEvent = async (event: string, chatId: string = process.env
   if (match !== undefined) {
     switch (event) {
       case 'changeLockCode': {
-        const bikes: BikeResponse[] = await fetchBikes(process.env.ENDPOINT ?? '', process.env.ESEL_TOKEN ?? '')
+        const bike: BikeResponse | undefined = await getBikeOrUndefined(match[1])
 
-        const bike = bikes.filter(e => e.bike_number === match[1])[0]
-
-        if (!bike) {
+        if (bike === undefined) {
           const sentmsg: TelegramBot.Message | null = (await sendMessage(
             chatId,
           `Bike with number ${match[1]} not found.`
@@ -310,11 +308,9 @@ export const handleAPIEvent = async (event: string, chatId: string = process.env
       }
         break
       case 'getLockCode': {
-        const bikes: BikeResponse[] = await fetchBikes(process.env.ENDPOINT ?? '', process.env.ESEL_TOKEN ?? '')
+        const bike: BikeResponse | undefined = await getBikeOrUndefined(match[1])
 
-        const bike = bikes.filter(e => e.bike_number === match[1])[0]
-
-        if (!bike) {
+        if (bike === undefined) {
           const sentmsg = (await sendMessage(
             chatId,
           `Bike with number ${match[1]} not found.`
@@ -352,6 +348,174 @@ export const handleAPIEvent = async (event: string, chatId: string = process.env
             bot.deleteMessage(
               chatId,
               sentmsg.message_id)
+          }
+        }
+      }
+        break
+      case 'startRent': {
+        const bike: BikeResponse | undefined = await getBikeOrUndefined(match[1])
+
+        if (bike === undefined) {
+          const sentmsg = (await sendMessage(
+            chatId,
+          `Bike with number ${match[1]} not found.`
+          ))[0]
+
+          await new Promise(resolve => setTimeout(resolve, 3000))
+
+          if (sentmsg != null) {
+            bot.deleteMessage(
+              chatId,
+              sentmsg.message_id)
+          }
+
+          bot.deleteMessage(
+            chatId,
+            msg.message_id)
+        } else {
+          let sentmsg: TelegramBot.Message | null
+
+          if (!(await stateHandler.rentExists(bike.bike_number))) {
+            const startRentResponse: RentStartResponse | null = await startRent(process.env.ENDPOINT ?? '', process.env.ESEL_TOKEN ?? '', bike.bike_number)
+
+            if (startRentResponse != null) {
+              const unlockUrl: string = startRentResponse.unlock_url
+              const finishUrl: string = startRentResponse.finish_url
+
+              await stateHandler.addRent(bike.bike_number, finishUrl)
+
+              let from: string = ''
+
+              if ((await bot.getChat(chatId)).type === 'channel') {
+                from = msg.author_signature ?? ''
+              } else {
+                if (msg.from !== undefined) {
+                  from = msg.from.first_name
+                }
+              }
+
+              sentmsg = (await sendMessage(chatId, 'A rent has been started for bike ' + bike.bike_number + ' by ' + from + '.'))[0]
+
+              await new Promise(resolve => setTimeout(resolve, 3000))
+
+              if ((await bot.getChat(chatId)).type !== 'channel') {
+                bot.deleteMessage(
+                  chatId,
+                  msg.message_id)
+
+                if (sentmsg != null) {
+                  bot.deleteMessage(
+                    chatId,
+                    sentmsg.message_id)
+
+                  if (sentmsg.text !== undefined) {
+                    sendMessage(
+                      process.env.CHANNEL_ID ?? '',
+                      sentmsg.text)
+                  }
+                }
+              }
+
+              const unlockResponse: UnlockResponse | null = await unlock(unlockUrl, process.env.ESEL_TOKEN ?? '')
+
+              if (unlockResponse != null) {
+                sentmsg = (await sendMessage(chatId, 'The code of bike ' + bike.bike_number + ' is ' + unlockResponse.data.unlock_key + '.'))[0]
+              } else {
+                sentmsg = (await sendMessage(chatId, 'There was an error while trying to unlock bike ' + bike.bike_number + '.'))[0]
+              }
+
+              await new Promise(resolve => setTimeout(resolve, 3000))
+
+              bot.deleteMessage(
+                chatId,
+                msg.message_id)
+
+              if (sentmsg != null) {
+                bot.deleteMessage(
+                  chatId,
+                  sentmsg.message_id)
+              }
+            } else {
+              sentmsg = (await sendMessage(chatId, 'There was an error while trying to rent bike ' + bike.bike_number + '.'))[0]
+            }
+          } else {
+            sentmsg = (await sendMessage(chatId, 'There already exists a rent for bike ' + bike.bike_number + '.'))[0]
+
+            await new Promise(resolve => setTimeout(resolve, 3000))
+
+            bot.deleteMessage(
+              chatId,
+              msg.message_id)
+
+            if (sentmsg != null) {
+              bot.deleteMessage(
+                chatId,
+                sentmsg.message_id)
+            }
+          }
+        }
+      }
+
+        break
+      case 'finishRent': {
+        const bike: BikeResponse | undefined = await getBikeOrUndefined(match[1])
+
+        if (bike === undefined) {
+          const sentmsg = (await sendMessage(
+            chatId,
+          `Bike with number ${match[1]} not found.`
+          ))[0]
+
+          await new Promise(resolve => setTimeout(resolve, 3000))
+
+          if (sentmsg != null) {
+            bot.deleteMessage(
+              chatId,
+              sentmsg.message_id)
+          }
+
+          bot.deleteMessage(
+            chatId,
+            msg.message_id)
+        } else {
+          let sentmsg: TelegramBot.Message | null
+
+          if (await stateHandler.rentExists(bike.bike_number)) {
+            const finishRentResponse: { success: boolean } | null = await finishRent(await stateHandler.getRentFinishUrl(bike.bike_number), process.env.ESEL_TOKEN ?? '')
+
+            if (finishRentResponse != null) {
+              await stateHandler.removeRent(bike.bike_number)
+
+              sentmsg = (await sendMessage(chatId, 'Rent for bike ' + bike.bike_number + ' successfully finished.'))[0]
+            } else {
+              sentmsg = (await sendMessage(chatId, 'There was an error while trying to finish the rent for bike ' + bike.bike_number + '.'))[0]
+            }
+
+            await new Promise(resolve => setTimeout(resolve, 3000))
+
+            bot.deleteMessage(
+              chatId,
+              msg.message_id)
+
+            if (sentmsg != null) {
+              bot.deleteMessage(
+                chatId,
+                sentmsg.message_id)
+            }
+          } else {
+            sentmsg = (await sendMessage(chatId, 'There is no running rent for bike ' + bike.bike_number + '.'))[0]
+
+            await new Promise(resolve => setTimeout(resolve, 3000))
+
+            bot.deleteMessage(
+              chatId,
+              msg.message_id)
+
+            if (sentmsg != null) {
+              bot.deleteMessage(
+                chatId,
+                sentmsg.message_id)
+            }
           }
         }
       }
@@ -404,11 +568,9 @@ export const handleBikeEvent = async (event: string = 'inspection', chatId: Tele
       }
     }
 
-    const bikes = await fetchBikes(process.env.ENDPOINT ?? '', process.env.ESEL_TOKEN ?? '')
+    const bike: BikeResponse | undefined = await getBikeOrUndefined(match[1])
 
-    const bike = bikes.filter(e => e.bike_number === match[1])[0]
-
-    if (!bike) {
+    if (bike === undefined) {
       const sentmsg: TelegramBot.Message | null = (await sendMessage(
         chatId,
       `Bike with number ${match[1]} not found.`
@@ -574,5 +736,80 @@ export const sendMessage = async (id: TelegramBot.ChatId, msg: string, args: Rec
   } catch (e) {
     console.error('Error while sending message', e)
     return [null]
+  }
+}
+
+export const getBikeOrUndefined = async (bikeNumber: string): Promise<BikeResponse | undefined> => {
+  const bikes = await fetchBikes(process.env.ENDPOINT ?? '', process.env.ESEL_TOKEN ?? '')
+
+  const bike = bikes.find(e => e.bike_number === bikeNumber)
+
+  return bike
+}
+
+export const startRent = async (endpoint: string, token: string, bikeNumber: string): Promise<RentStartResponse | null> => {
+  const response: Response = await fetch(endpoint + 'rent', {
+    method: 'POST',
+    headers: {
+      Authorization: 'Token ' + token,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({ bike: bikeNumber })
+  })
+
+  if (response.ok && response.status === 201) {
+    const resp: RentStartResponse = await response.json() as RentStartResponse
+
+    return resp
+  } else {
+    console.error('Error while starting rent', response.statusText, await response.text())
+
+    const error: Error = new Error(response.statusText)
+    await Promise.reject(error)
+    return null
+  }
+}
+
+export const unlock = async (unlockUrl: string, token: string): Promise<UnlockResponse | null> => {
+  const response: Response = await fetch(unlockUrl, {
+    method: 'POST',
+    headers: {
+      Authorization: 'Token ' + token,
+      'Content-Type': 'application/json'
+    }
+  })
+
+  if (response.ok && response.status === 200) {
+    const resp: UnlockResponse = await response.json() as UnlockResponse
+
+    return resp
+  } else {
+    console.error('Error while unlocking bike', response.statusText)
+
+    const error: Error = new Error(response.statusText)
+    await Promise.reject(error)
+    return null
+  }
+}
+
+export const finishRent = async (finishUrl: string, token: string): Promise<{success: boolean} | null > => {
+  const response: Response = await fetch(finishUrl, {
+    method: 'POST',
+    headers: {
+      Authorization: 'Token ' + token,
+      'Content-Type': 'application/json'
+    }
+  })
+
+  if (response.ok && response.status === 200) {
+    const resp: {success: boolean} = await response.json() as {success: boolean}
+
+    return resp
+  } else {
+    console.error('Error while finishing rent', response.statusText)
+
+    const error: Error = new Error(response.statusText)
+    await Promise.reject(error)
+    return null
   }
 }
