@@ -43,7 +43,7 @@ export interface BikeResponse {
     lng: number
 }
 
-interface DocumentDataResponse {
+export interface DocumentDataResponse {
     id: string,
     collectionId: string,
     parentDocumentId: string,

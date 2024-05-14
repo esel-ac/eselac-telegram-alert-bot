@@ -2,7 +2,7 @@ import moment from 'moment-timezone'
 import TelegramBot from 'node-telegram-bot-api'
 import { bot } from './commands.js'
 import { StateHandler } from './state.js'
-import { BikeResponse, DocumentListResponse, DocumentResponse, DocumentUpdateResponse, LockFromBikeNumberResponse, RentStartResponse, State, UnlockResponse } from './types.js'
+import { BikeResponse, DocumentDataResponse, DocumentListResponse, DocumentResponse, DocumentUpdateResponse, LockFromBikeNumberResponse, RentStartResponse, State, UnlockResponse } from './types.js'
 
 moment.tz.setDefault('Europe/Berlin')
 moment.locale('de-DE')
@@ -57,7 +57,7 @@ export const fetchWikiDocument = async (baseurl: string, token: string, shareId:
 }
 
 export const setOption = (option = 'inspection', text: string, set: string): string => {
-  let cellTitle
+  let cellTitle: string = ''
   switch (option) {
     case 'inspection':
       cellTitle = 'Letzte Inspektion'
@@ -66,9 +66,9 @@ export const setOption = (option = 'inspection', text: string, set: string): str
       cellTitle = 'Letzte Reparatur'
   }
 
-  const searchString = getOption(option, text)
+  const searchString: string = getOption(option, text)
 
-  let resText = text
+  let resText: string = text
   const regex = new RegExp('.*\\| *' + cellTitle + ' *\\| *' + searchString.replaceAll('.', '\\.') + ' *\\|.*')
 
   resText = resText.replace(regex, '| ' + cellTitle + ' | ' + set + ' |')
@@ -77,7 +77,7 @@ export const setOption = (option = 'inspection', text: string, set: string): str
 }
 
 export const getOption = (option = 'inspection', text: string): string => {
-  let searchString = ''
+  let searchString: string = ''
   switch (option) {
     case 'inspection':
       searchString = 'Letzte Inspektion'
@@ -87,10 +87,10 @@ export const getOption = (option = 'inspection', text: string): string => {
       break
   }
 
-  const tableToEndString = text.slice(text.indexOf('|'))
-  const tableString = tableToEndString.slice(0, tableToEndString.indexOf('#'))
+  const tableToEndString: string = text.slice(text.indexOf('|'))
+  const tableString: string = tableToEndString.slice(0, tableToEndString.indexOf('#'))
 
-  const resOption = tableString.split('\n').find((e) => e.includes(searchString))?.split('|')[2].trim()
+  const resOption: string | undefined = tableString.split('\n').find((e) => e.includes(searchString))?.split('|')[2].trim()
 
   return resOption ?? ''
 }
@@ -197,7 +197,7 @@ export const updateWikiDocument = async (baseurl: string, token: string, docId: 
 export const sendLiveLocation = async (bikenr: number, start:boolean = false, interval?: number): Promise<void> => {
   const bikes: BikeResponse[] = await fetchBikes(process.env.ENDPOINT ?? '', process.env.ESEL_TOKEN ?? '')
 
-  const bike = bikes.filter(e => Number(e.bike_number) === bikenr)[0]
+  const bike: BikeResponse = bikes.filter(e => Number(e.bike_number) === bikenr)[0]
 
   if (start && interval !== undefined) {
     const msg = await bot.sendLocation(
@@ -227,7 +227,7 @@ export const sendLiveLocation = async (bikenr: number, start:boolean = false, in
 }
 
 export const handleAPIEvent = async (event: string, chatId: string = process.env.CHAT_ID ?? '', msg: TelegramBot.Message): Promise<void> => {
-  const match = msg.text?.split(' ')
+  const match: string[] | undefined = msg.text?.split(' ')
 
   if (match !== undefined) {
     switch (event) {
@@ -252,12 +252,12 @@ export const handleAPIEvent = async (event: string, chatId: string = process.env
               msg.message_id)
           }
         } else {
-          const lockResponse = await fetchLock(process.env.ENDPOINT ?? '', process.env.ESEL_TOKEN ?? '', bike.bike_number)
+          const lockResponse: LockFromBikeNumberResponse = await fetchLock(process.env.ENDPOINT ?? '', process.env.ESEL_TOKEN ?? '', bike.bike_number)
 
           let sentmsg: TelegramBot.Message | null
 
           if (lockResponse.success && lockResponse.data != null) {
-            const lockId = lockResponse.data.lock.pk
+            const lockId: number = lockResponse.data.lock.pk
 
             const changeResponse: { success: boolean } = await changeLockCode(process.env.ENDPOINT ?? '', process.env.ESEL_TOKEN ?? '', match[2], lockId)
 
@@ -311,7 +311,7 @@ export const handleAPIEvent = async (event: string, chatId: string = process.env
         const bike: BikeResponse | undefined = await getBikeOrUndefined(match[1])
 
         if (bike === undefined) {
-          const sentmsg = (await sendMessage(
+          const sentmsg: TelegramBot.Message | null = (await sendMessage(
             chatId,
           `Bike with number ${match[1]} not found.`
           ))[0]
@@ -356,7 +356,7 @@ export const handleAPIEvent = async (event: string, chatId: string = process.env
         const bike: BikeResponse | undefined = await getBikeOrUndefined(match[1])
 
         if (bike === undefined) {
-          const sentmsg = (await sendMessage(
+          const sentmsg: TelegramBot.Message | null = (await sendMessage(
             chatId,
           `Bike with number ${match[1]} not found.`
           ))[0]
@@ -461,7 +461,7 @@ export const handleAPIEvent = async (event: string, chatId: string = process.env
         const bike: BikeResponse | undefined = await getBikeOrUndefined(match[1])
 
         if (bike === undefined) {
-          const sentmsg = (await sendMessage(
+          const sentmsg: TelegramBot.Message | null = (await sendMessage(
             chatId,
           `Bike with number ${match[1]} not found.`
           ))[0]
@@ -527,13 +527,13 @@ export const handleAPIEvent = async (event: string, chatId: string = process.env
 }
 
 export const handleBikeEvent = async (event: string = 'inspection', chatId: TelegramBot.ChatId = process.env.CHAT_ID ?? '', msg: TelegramBot.Message): Promise<void> => {
-  const match = msg.text?.split(' ')
+  const match: string[] | undefined = msg.text?.split(' ')
   const expectedDateFormats: string[] = ['DD.MM.YYYY', 'DD.MM.YY', 'D.M.YY', 'D.M.YYYY', 'DD.M.YY', 'DD.M.YYYY', 'D.MM.YY', 'D.MM.YYYY']
   let validFormat: string = ''
 
-  if (match != null) {
+  if (match !== undefined) {
     if ((event === 'inspection' || event === 'repair')) {
-      let found = 0
+      let found: number = 0
       for (const m of match) {
         if (match.indexOf(m) < 2 || m === '') {
           continue
@@ -605,20 +605,20 @@ export const handleBikeEvent = async (event: string = 'inspection', chatId: Tele
         chatId,
         msg.message_id)
     } else {
-      const baseurl = bike.wiki_link.split('//')[1].split('/')[0]
+      const baseurl: string = bike.wiki_link.split('//')[1].split('/')[0]
 
       const bikeDocs: DocumentListResponse = await fetchWikiDocumentList(baseurl, process.env.WIKI_TOKEN ?? '')
 
-      const relevantBikeDoc = bikeDocs.data?.find(b => b.title.includes(bike.bike_number))
+      const relevantBikeDoc: DocumentDataResponse | undefined = bikeDocs.data?.find(b => b.title.includes(bike.bike_number))
 
       if (relevantBikeDoc !== undefined) {
-        const relevantBikeDocId = relevantBikeDoc.id
-        const relevantBikeDocText = relevantBikeDoc.text
+        const relevantBikeDocId: string = relevantBikeDoc.id
+        const relevantBikeDocText: string = relevantBikeDoc.text
 
         let newValue: string = ''
 
         if (event === 'inspection' || event === 'repair') {
-          let found = 0
+          let found: number = 0
           for (const m of match) {
             if (match.indexOf(m) < 2 || m === '') {
               continue
@@ -640,9 +640,9 @@ export const handleBikeEvent = async (event: string = 'inspection', chatId: Tele
           newValue = match[2]
         }
 
-        const replaceText = setOption(event, relevantBikeDocText, newValue)
+        const replaceText: string = setOption(event, relevantBikeDocText, newValue)
 
-        const response = await updateWikiDocument(baseurl, process.env.WIKI_TOKEN ?? '', relevantBikeDocId, replaceText)
+        const response: DocumentUpdateResponse = await updateWikiDocument(baseurl, process.env.WIKI_TOKEN ?? '', relevantBikeDocId, replaceText)
 
         let sentmsg: TelegramBot.Message | null
 
@@ -695,12 +695,12 @@ export const handleBikeEvent = async (event: string = 'inspection', chatId: Tele
 }
 
 export const sendMessage = async (id: TelegramBot.ChatId, msg: string, args: Record<string, unknown> = {}): Promise<Array<TelegramBot.Message | null>> => {
-  const splitMessage = msg.split('\n').map(l => `${l}\n`)
-  const messages = []
+  const splitMessage: string[] = msg.split('\n').map(l => `${l}\n`)
+  const messages: string[] = []
 
   // check message max length
   if (msg.length > 4095) {
-    let message = ''
+    let message: string = ''
     for (const line of splitMessage) {
       if (msg.includes('```')) { // consider markdown code messages
         if (message.length + 3 + line.length > 4095) {
@@ -740,9 +740,9 @@ export const sendMessage = async (id: TelegramBot.ChatId, msg: string, args: Rec
 }
 
 export const getBikeOrUndefined = async (bikeNumber: string): Promise<BikeResponse | undefined> => {
-  const bikes = await fetchBikes(process.env.ENDPOINT ?? '', process.env.ESEL_TOKEN ?? '')
+  const bikes: BikeResponse[] = await fetchBikes(process.env.ENDPOINT ?? '', process.env.ESEL_TOKEN ?? '')
 
-  const bike = bikes.find(e => e.bike_number === bikeNumber)
+  const bike: BikeResponse | undefined = bikes.find(e => e.bike_number === bikeNumber)
 
   return bike
 }

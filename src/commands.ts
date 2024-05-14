@@ -10,8 +10,8 @@ moment.locale('de-DE')
 
 dotenv.config()
 
-export const bot = new TelegramBot(process.env.BOT_TOKEN ?? '', { polling: true })
-const stateHandler = new StateHandler()
+export const bot: TelegramBot = new TelegramBot(process.env.BOT_TOKEN ?? '', { polling: true })
+const stateHandler: StateHandler = new StateHandler()
 
 bot.onText(/\/follow_bike \d\d\d\d *$/, async (msg, match) => {
   if (msg.chat.id === Number(process.env.CHAT_ID ?? '')) {
@@ -36,7 +36,7 @@ bot.onText(/\/follow_bike \d\d\d\d *$/, async (msg, match) => {
             `Sending of live locations for bike ${match[0].split(' ')[1]} started. Send /stop to stop.`
         )
 
-        const interval = Number(setInterval(sendLiveLocation, 60 * 1000, Number(match[0].split(' ')[1])))
+        const interval: number = Number(setInterval(sendLiveLocation, 60 * 1000, Number(match[0].split(' ')[1])))
 
         await sendLiveLocation(Number(match[0].split(' ')[1]), true, interval)
       }

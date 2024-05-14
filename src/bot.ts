@@ -3,7 +3,7 @@ import * as cron from 'node-cron'
 import Parser from 'rss-parser'
 import { bot } from './commands.js'
 import { StateHandler } from './state.js'
-import { BikeResponse, State } from './types.js'
+import { BikeResponse, BikeSubscription, DocumentResponse, State } from './types.js'
 import { fetchBikes, fetchWikiDocument, getOption, sendMessage } from './utils.js'
 
 moment.tz.setDefault('Europe/Berlin')
@@ -12,7 +12,7 @@ moment.locale('de-DE')
 let mentionCooldown: moment.Moment = moment()
 let deadTrackerCooldown: moment.Moment = moment()
 
-const parser = new Parser({
+const parser: Parser = new Parser({
   headers: {
     Authorization: 'Token ' + process.env.ESEL_TOKEN,
     Accept: 'application/json'
@@ -23,10 +23,10 @@ let lastUpdate: moment.Moment = moment()
 const stateHandler: StateHandler = new StateHandler()
 
 const doUpdate = async () => {
-  const feed = await parser.parseURL(
+  const feed: { [key: string]: unknown } & Parser.Output<{ [key: string]: unknown }> = await parser.parseURL(
     process.env.ENDPOINT + 'maintenance/logentryfeed?format=json'
   )
-  const relevantItems = feed.items.filter(e =>
+  const relevantItems: ({ [key: string]: unknown } & Parser.Item)[] = feed.items.filter(e =>
     ((e.content ?? '').includes('moved above threshold without Rent') || (e.content ?? '').includes('geofence')) &&
     moment(e.isoDate as string).isAfter(lastUpdate))
   if (relevantItems.length > 0) {
@@ -37,9 +37,9 @@ const doUpdate = async () => {
       .map(e => e.content)
       .forEach(msg => {
         if (msg !== undefined) {
-          const bikeId = (msg.match(/\d{4}/g) ?? [])[0]
-          const bikePK = msg.match(/\/admin\/bikesharing\/bike\/(\d*)/)
-          let bikeLocsLink = ''
+          const bikeId: string | undefined = (msg.match(/\d{4}/g) ?? [])[0]
+          const bikePK: RegExpMatchArray | null = msg.match(/\/admin\/bikesharing\/bike\/(\d*)/)
+          let bikeLocsLink: string = ''
           if (bikePK != null) {
             bikeLocsLink =
               '\nhttps://di.esel.ac/admin/bikesharing/location/?bike__id__exact=' +
@@ -70,7 +70,7 @@ const doUpdate = async () => {
 
 const doBikesCheck = async () => {
   let msg: string = ''
-  const bikeInspections = []
+  const bikeInspections: { bike: string, time: number }[] = []
 
   let bikes: BikeResponse[] = await fetchBikes(process.env.ENDPOINT ?? '', process.env.ESEL_TOKEN ?? '')
 
@@ -79,17 +79,17 @@ const doBikesCheck = async () => {
 
   for (const b of bikes) {
     if (b.wiki_link != null) {
-      const baseurl = b.wiki_link.split('//')[1].split('/')[0]
+      const baseurl: string = b.wiki_link.split('//')[1].split('/')[0]
       let date: moment.Moment = moment()
 
-      const document = await fetchWikiDocument(baseurl, process.env.WIKI_TOKEN ?? '', b.wiki_link.split('/')[b.wiki_link.split('/').length - 1])
+      const document: DocumentResponse = await fetchWikiDocument(baseurl, process.env.WIKI_TOKEN ?? '', b.wiki_link.split('/')[b.wiki_link.split('/').length - 1])
 
       if (document.data != null) {
-        const inspection = getOption('inspection', document.data.text).split('.')
+        const inspection: string[] = getOption('inspection', document.data.text).split('.')
 
-        const day = parseInt(inspection[0])
-        const month = parseInt(inspection[1])
-        const year = inspection[2].length === 2 ? parseInt(inspection[2]) + 2000 : parseInt(inspection[2])
+        const day: number = parseInt(inspection[0])
+        const month: number = parseInt(inspection[1])
+        const year: number = inspection[2].length === 2 ? parseInt(inspection[2]) + 2000 : parseInt(inspection[2])
 
         date = moment([year, month - 1, day])
       }
@@ -130,7 +130,7 @@ const doAllTrackerOfflineCheck = async (): Promise<void> => {
     bikes = bikes.filter((b) => b.trackers.length !== 0)
 
     if (bikes.every((b) => moment().diff(moment(b.trackers[0].last_reported), 'minutes') > Number(process.env.TRACKER_OFFLINE_THRESHOLD_MINUTES))) {
-      const users = (process.env.USERS_TO_MENTION ?? '').split(',').map((u) => '@' + u.trim()).join(' ')
+      const users: string = (process.env.USERS_TO_MENTION ?? '').split(',').map((u) => '@' + u.trim()).join(' ')
 
       sendMessage(process.env.CHAT_ID ?? '', users + ' Tracker down!')
       mentionCooldown = moment()
@@ -156,10 +156,10 @@ const doTrackerDeadAndSubscriptionsCheck = async (): Promise<void> => {
 
   if (currState.subscriptions.length !== 0) {
     const bikes: BikeResponse[] = await fetchBikes(process.env.ENDPOINT ?? '', process.env.ESEL_TOKEN ?? '')
-    const bikeSubscriptions = currState.subscriptions
+    const bikeSubscriptions: BikeSubscription[] = currState.subscriptions
 
     for (const sub of bikeSubscriptions) {
-      const bike = bikes.filter(e => Number(e.bike_number) === sub.id)[0]
+      const bike: BikeResponse = bikes.filter(e => Number(e.bike_number) === sub.id)[0]
 
       if (sub.lat !== bike.trackers[0].lat && sub.lng !== bike.trackers[0].lng) {
         stateHandler.updateSubscription(sub.id, bike.trackers[0].lat, bike.trackers[0].lng)
