@@ -748,7 +748,7 @@ export const getBikeOrUndefined = async (bikeNumber: string): Promise<BikeRespon
 }
 
 export const startRent = async (endpoint: string, token: string, bikeNumber: string): Promise<RentStartResponse | null> => {
-  const response: Response = await fetch(endpoint + 'rent', {
+  const response: Response = await fetch(endpoint + 'rent_admin', {
     method: 'POST',
     headers: {
       Authorization: 'Token ' + token,
