@@ -157,7 +157,7 @@ bot.onText(/\/inspected \d\d\d\d( *$| .*$)/, async (msg) => {
   }
 })
 
-bot.onText(/(\/repaired( *$| (?!\d\d\d\d( *$| .*$)))|\/inspected( *$| (?!\d\d\d\d( *$| .*$)))|\/follow_bike( *$| (?!\d\d\d\d *$))|\/get_code( *$| (?!\d\d\d\d( *$| .*$)))|\/subscribe( *$| (?!\d\d\d\d *$))|\/unsubscribe( *$| (?!\d\d\d\d *$))\/rent( *$| (?!\d\d\d\d *$))\/finish_rent( *$| (?!\d\d\d\d *$)))/, async (msg) => {
+bot.onText(/(\/repaired( *$| (?!\d\d\d\d( *$| .*$)))|\/inspected( *$| (?!\d\d\d\d( *$| .*$)))|\/follow_bike( *$| (?!\d\d\d\d *$))|\/get_code( *$| (?!\d\d\d\d( *$| .*$)))|\/subscribe( *$| (?!\d\d\d\d *$))|\/unsubscribe( *$| (?!\d\d\d\d *$))|\/rent( *$| (?!\d\d\d\d *$))|\/finish_rent( *$| (?!\d\d\d\d *$)))/, async (msg) => {
   if (msg.chat.id === Number(process.env.CHAT_ID)) {
     const sentmsg: TelegramBot.Message | null = (await sendMessage(process.env.CHAT_ID ?? '', 'You need to provide a Bike ID.'))[0]
 
