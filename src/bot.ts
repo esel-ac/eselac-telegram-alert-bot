@@ -164,7 +164,7 @@ const doTrackerDeadAndSubscriptionsCheck = async (): Promise<void> => {
       if (sub.lat !== bike.trackers[0].lat && sub.lng !== bike.trackers[0].lng) {
         stateHandler.updateSubscription(sub.id, bike.trackers[0].lat, bike.trackers[0].lng)
 
-        await sendMessage(process.env.CHAT_ID ?? '', `Neue Position von Bike ${sub.id}:\n(${moment(bike.trackers[0].last_reported).format('HH:MM:ss – DD.MM.YY (zz)')})`)
+        await sendMessage(process.env.CHAT_ID ?? '', `Neue Position von Bike ${sub.id}:\n(${moment(bike.trackers[0].last_reported).format('HH:mm:ss – DD.MM.YY (zz)')})`)
         await bot.sendLocation(process.env.CHAT_ID ?? '', bike.trackers[0].lat, bike.trackers[0].lng)
       }
     }
@@ -173,7 +173,7 @@ const doTrackerDeadAndSubscriptionsCheck = async (): Promise<void> => {
 
 await stateHandler.getState()
 
-bot.on('polling_error', (msg) => console.error(moment().format('YYYY-MM-DD - HH:MM:ss') + ': ' + msg))
+bot.on('polling_error', (msg) => console.error(moment().format('YYYY-MM-DD - HH:mm:ss') + ': ' + msg))
 
 cron.schedule('0 12 * * *', () => { doBikesCheck() }, { runOnInit: false, timezone: 'Europe/Berlin' })
 
