@@ -245,7 +245,7 @@ bot.onText(/\/subscribe +(\d\d\d\d)(?: *$| .*$)/, async (msg, match) => {
     } else {
       await stateHandler.addSubscription(Number(match[1]), bike.trackers[0].lat, bike.trackers[0].lng)
 
-      await sendMessage(process.env.CHAT_ID ?? '', `Bike mit der Nummer ${match[1]} der Liste der Subscriptions hinzugefügt. Schreibe \`/unsubscribe ${match[1]}\` zum Beenden. Aktuelle Position:\n(${moment(bike.trackers[0].last_reported).format('HH:MM:ss – DD.MM.YY (zz)')})`, { reply_to_message_id: msg.message_id, parse_mode: 'Markdown' })
+      await sendMessage(process.env.CHAT_ID ?? '', `Bike mit der Nummer ${match[1]} der Liste der Subscriptions hinzugefügt. Schreibe \`/unsubscribe ${match[1]}\` zum Beenden. Aktuelle Position:\n(${moment(bike.trackers[0].last_reported).format('HH:mm:ss – DD.MM.YY (zz)')})`, { reply_to_message_id: msg.message_id, parse_mode: 'Markdown' })
       await bot.sendLocation(process.env.CHAT_ID ?? '', bike.trackers[0].lat, bike.trackers[0].lng)
     }
   }
