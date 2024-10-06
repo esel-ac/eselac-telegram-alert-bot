@@ -207,7 +207,7 @@ export const sendLiveLocation = async (bikenr: number, start:boolean = false, in
       { live_period: 86400 }
     )
 
-    await stateHandler.updateLiveLocation(msg.message_id, bike.trackers[0].lat, bike.trackers[0].lng, moment(bike.trackers[0].last_reported), interval)
+    await stateHandler.updateLiveLocation(String(bikenr), msg.message_id, bike.trackers[0].lat, bike.trackers[0].lng, moment(bike.trackers[0].last_reported), interval)
   } else {
     const currState: State = await stateHandler.getState()
 
@@ -221,7 +221,7 @@ export const sendLiveLocation = async (bikenr: number, start:boolean = false, in
         message_id: currState.liveLocation.msgId
       })
 
-      await stateHandler.updateLiveLocation(currState.liveLocation.msgId, bike.trackers[0].lat, bike.trackers[0].lng, moment(bike.trackers[0].last_reported), interval)
+      await stateHandler.updateLiveLocation(String(bikenr), currState.liveLocation.msgId, bike.trackers[0].lat, bike.trackers[0].lng, moment(bike.trackers[0].last_reported), interval)
     }
   }
 }

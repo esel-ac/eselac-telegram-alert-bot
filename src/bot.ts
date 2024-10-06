@@ -4,7 +4,7 @@ import Parser from 'rss-parser'
 import { bot } from './commands.js'
 import { StateHandler } from './state.js'
 import { BikeResponse, BikeSubscription, DocumentResponse, State } from './types.js'
-import { fetchBikes, fetchWikiDocument, getOption, sendMessage } from './utils.js'
+import { fetchBikes, fetchWikiDocument, getOption, sendLiveLocation, sendMessage } from './utils.js'
 
 moment.tz.setDefault('Europe/Berlin')
 moment.locale('de-DE')
@@ -190,6 +190,12 @@ const doTrackerDeadAndSubscriptionsCheck = async (): Promise<void> => {
 }
 
 await stateHandler.getState()
+
+if (await stateHandler.getLiveLocation() !== null) {
+  const interval: number = Number(setInterval(sendLiveLocation, 60 * 1000, Number((await stateHandler.getLiveLocation())?.bikeNumber)))
+
+  await sendLiveLocation(Number((await stateHandler.getLiveLocation())?.bikeNumber), true, interval)
+}
 
 bot.on('polling_error', (msg) => console.error(moment().format('YYYY-MM-DD - HH:mm:ss') + ': ' + msg))
 

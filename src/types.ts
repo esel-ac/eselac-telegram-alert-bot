@@ -92,6 +92,7 @@ export interface DocumentUpdateResponse {
 }
 
 export interface LiveLocation {
+    bikeNumber: string
     msgId: number
     intervalId: number
     lat: number
