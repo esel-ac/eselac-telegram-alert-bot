@@ -26,14 +26,17 @@ const doUpdate = async () => {
   const feed: { [key: string]: unknown } & Parser.Output<{ [key: string]: unknown }> = await parser.parseURL(
     process.env.ENDPOINT + 'maintenance/logentryfeed?format=json'
   )
-  const relevantItems: ({ [key: string]: unknown } & Parser.Item)[] = feed.items.filter(e =>
+  const thresholdGeofenceItems: ({ [key: string]: unknown } & Parser.Item)[] = feed.items.filter(e =>
     ((e.content ?? '').includes('moved above threshold without Rent') || (e.content ?? '').includes('geofence')) &&
     moment(e.isoDate as string).isAfter(lastUpdate))
-  if (relevantItems.length > 0) {
+  const autoFinishRentItems: ({ [key: string]: unknown } & Parser.Item)[] = feed.items
+    .filter(e => (e.content ?? '').includes('has been auto finished'))
+
+  if (thresholdGeofenceItems.length > 0) {
     // Obtain a copy of all bike locations, we're gonna need it later
     const bikes: BikeResponse[] = await fetchBikes(process.env.ENDPOINT ?? '', process.env.ESEL_TOKEN ?? '')
 
-    relevantItems
+    thresholdGeofenceItems
       .map(e => e.content)
       .forEach(msg => {
         if (msg !== undefined) {
@@ -61,7 +64,22 @@ const doUpdate = async () => {
         }
       })
   }
-  lastUpdate = relevantItems
+
+  if (autoFinishRentItems.length > 0) {
+    autoFinishRentItems
+      .map(e => e.content)
+      .forEach(async msg => {
+        if (msg !== undefined) {
+          const bikeId: string | undefined = (msg.match(/\d{4}/g) ?? [])[0]
+
+          if (bikeId !== undefined && await stateHandler.rentExists(bikeId)) {
+            await stateHandler.removeRent(bikeId)
+          }
+        }
+      })
+  }
+
+  lastUpdate = thresholdGeofenceItems
     .map(e => moment(e.isoDate as string))
     .reduce((a, b) => {
       return a.isBefore(b) ? b : a
