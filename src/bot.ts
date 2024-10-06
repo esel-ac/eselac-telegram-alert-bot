@@ -192,9 +192,9 @@ const doTrackerDeadAndSubscriptionsCheck = async (): Promise<void> => {
 await stateHandler.getState()
 
 if (await stateHandler.getLiveLocation() !== null) {
-  const interval: number = Number(setInterval(sendLiveLocation, 60 * 1000, Number((await stateHandler.getLiveLocation())?.bikeNumber)))
+  const interval: number = Number(setInterval(sendLiveLocation, 60 * 1000, Number((await stateHandler.getLiveLocation())?.bikeNumber), false))
 
-  await sendLiveLocation(Number((await stateHandler.getLiveLocation())?.bikeNumber), true, interval)
+  await sendLiveLocation(Number((await stateHandler.getLiveLocation())?.bikeNumber), false, interval)
 }
 
 bot.on('polling_error', (msg) => console.error(moment().format('YYYY-MM-DD - HH:mm:ss') + ': ' + msg))
