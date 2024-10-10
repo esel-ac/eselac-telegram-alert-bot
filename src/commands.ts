@@ -18,7 +18,7 @@ bot.onText(/\/follow_bike \d\d\d\d *$/, async (msg, match) => {
     const currState: State = await stateHandler.getState()
 
     if (currState.liveLocation != null) {
-      sendMessage(
+      await sendMessage(
         process.env.CHAT_ID ?? '',
         'There is already one Live Location Tracking running. Telegram only allows one specific Live Location per user.'
       )
@@ -26,17 +26,17 @@ bot.onText(/\/follow_bike \d\d\d\d *$/, async (msg, match) => {
       const bike: BikeResponse | undefined = await getBikeOrUndefined(match[0].split(' ')[1])
 
       if (bike === undefined) {
-        sendMessage(
+        await sendMessage(
           process.env.CHAT_ID ?? '',
             `Bike with number ${match[0].split(' ')[1]} not found.`
         )
       } else {
-        sendMessage(
+        await sendMessage(
           process.env.CHAT_ID ?? '',
             `Sending of live locations for bike ${match[0].split(' ')[1]} started. Send /stop to stop.`
         )
 
-        const interval: number = Number(setInterval(sendLiveLocation, 60 * 1000, Number(match[0].split(' ')[1])))
+        const interval = Number(setInterval(sendLiveLocation, 60 * 1000, Number(match[0].split(' ')[1])))
 
         await sendLiveLocation(Number(match[0].split(' ')[1]), true, interval)
       }
@@ -49,9 +49,9 @@ bot.onText(/\/stop *.*/, async (msg) => {
     const currState: State = await stateHandler.getState()
 
     if (currState.liveLocation == null) {
-      sendMessage(process.env.CHAT_ID ?? '', 'There is no Live Location running.')
+      await sendMessage(process.env.CHAT_ID ?? '', 'There is no Live Location running.')
     } else {
-      bot.stopMessageLiveLocation({
+      await bot.stopMessageLiveLocation({
         chat_id: process.env.CHAT_ID,
         message_id: currState.liveLocation.msgId
       })
@@ -60,7 +60,7 @@ bot.onText(/\/stop *.*/, async (msg) => {
 
       await stateHandler.stopLiveLocation()
 
-      sendMessage(process.env.CHAT_ID ?? '', 'Live Location stopped.')
+      await sendMessage(process.env.CHAT_ID ?? '', 'Live Location stopped.')
     }
   }
 })
@@ -77,7 +77,7 @@ bot.onText(/\/ping *.*/, async (msg) => {
       const currLoc: LiveLocation = currState.liveLocation
       await sendMessage(
         process.env.CHAT_ID ?? '',
-          `The last location of this Live Location was at (${currLoc.lat}, ${currLoc.lng}) at ${currLoc.time}.`,
+          `The last location of this Live Location was at (${currLoc.lat}, ${currLoc.lng}) at ${currLoc.time.format('dd-MM-yyyy HH:mm')}.`,
           { reply_to_message_id: currLoc.msgId }
       )
     }
@@ -108,12 +108,12 @@ bot.on('channel_post', async (msg) => {
         await new Promise(resolve => setTimeout(resolve, 3000))
 
         if (sentmsg != null) {
-          bot.deleteMessage(
+          await bot.deleteMessage(
             process.env.CHANNEL_ID ?? '',
             sentmsg.message_id)
         }
 
-        bot.deleteMessage(
+        await bot.deleteMessage(
           process.env.CHANNEL_ID ?? '',
           msg.message_id)
       }
@@ -127,12 +127,12 @@ bot.on('channel_post', async (msg) => {
         await new Promise(resolve => setTimeout(resolve, 3000))
 
         if (sentmsg != null) {
-          bot.deleteMessage(
+          await bot.deleteMessage(
             process.env.CHANNEL_ID ?? '',
             sentmsg.message_id)
         }
 
-        bot.deleteMessage(
+        await bot.deleteMessage(
           process.env.CHANNEL_ID ?? '',
           msg.message_id)
       }
@@ -178,12 +178,12 @@ bot.onText(/\/change_code( *$|(?! \d\d\d\d +\d{4,}( *$| .*$)))/, async (msg) => 
     await new Promise(resolve => setTimeout(resolve, 3000))
 
     if (sentmsg != null) {
-      bot.deleteMessage(
+      await bot.deleteMessage(
         process.env.CHAT_ID ?? '',
         sentmsg.message_id)
     }
 
-    bot.deleteMessage(
+    await bot.deleteMessage(
       process.env.CHAT_ID ?? '',
       msg.message_id)
   }
@@ -208,7 +208,7 @@ bot.onText(/\/get_todos */, async (msg) => { // only in Chat, not Channel
     const toDoDocument = allDocs.data?.filter(d => d.title.toLowerCase().includes('todos'))[0]
 
     if (toDoDocument !== undefined) {
-      sendMessage(process.env.CHAT_ID ?? '',
+      await sendMessage(process.env.CHAT_ID ?? '',
         '```markdown\n' +
         toDoDocument.text.replace(/\[(.+)\]\(.*?\)/g, '$1') + '```'
         , { reply_to_message_id: msg.message_id, parse_mode: 'MarkdownV2' })
@@ -234,12 +234,12 @@ bot.onText(/\/subscribe +(\d\d\d\d)(?: *$| .*$)/, async (msg, match) => {
       await new Promise(resolve => setTimeout(resolve, 3000))
 
       if (sentmsg != null) {
-        bot.deleteMessage(
+        await bot.deleteMessage(
           process.env.CHAT_ID ?? '',
           sentmsg.message_id)
       }
 
-      bot.deleteMessage(
+      await bot.deleteMessage(
         process.env.CHAT_ID ?? '',
         msg.message_id)
     } else {

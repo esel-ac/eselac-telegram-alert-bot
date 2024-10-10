@@ -57,7 +57,7 @@ export const fetchWikiDocument = async (baseurl: string, token: string, shareId:
 }
 
 export const setOption = (option = 'inspection', text: string, set: string): string => {
-  let cellTitle: string = ''
+  let cellTitle = ''
   switch (option) {
     case 'inspection':
       cellTitle = 'Letzte Inspektion'
@@ -77,7 +77,7 @@ export const setOption = (option = 'inspection', text: string, set: string): str
 }
 
 export const getOption = (option = 'inspection', text: string): string => {
-  let searchString: string = ''
+  let searchString = ''
   switch (option) {
     case 'inspection':
       searchString = 'Letzte Inspektion'
@@ -194,7 +194,7 @@ export const updateWikiDocument = async (baseurl: string, token: string, docId: 
   }
 }
 
-export const sendLiveLocation = async (bikenr: number, start:boolean = false, interval?: number): Promise<void> => {
+export const sendLiveLocation = async (bikenr: number, start = false, interval?: number): Promise<void> => {
   const bikes: BikeResponse[] = await fetchBikes(process.env.ENDPOINT ?? '', process.env.ESEL_TOKEN ?? '')
 
   const bike: BikeResponse = bikes.filter(e => Number(e.bike_number) === bikenr)[0]
@@ -216,7 +216,7 @@ export const sendLiveLocation = async (bikenr: number, start:boolean = false, in
       bike.trackers[0].lat !== currState.liveLocation.lat &&
       bike.trackers[0].lng !== currState.liveLocation.lng
     ) {
-      bot.editMessageLiveLocation(bike.trackers[0].lat, bike.trackers[0].lng, {
+      await bot.editMessageLiveLocation(bike.trackers[0].lat, bike.trackers[0].lng, {
         chat_id: process.env.CHAT_ID,
         message_id: currState.liveLocation.msgId
       })
@@ -243,11 +243,11 @@ export const handleAPIEvent = async (event: string, chatId: string = process.env
           if (sentmsg != null) {
             await new Promise(resolve => setTimeout(resolve, 3000))
 
-            bot.deleteMessage(
+            await bot.deleteMessage(
               chatId,
               sentmsg.message_id)
 
-            bot.deleteMessage(
+            await bot.deleteMessage(
               chatId,
               msg.message_id)
           }
@@ -262,7 +262,7 @@ export const handleAPIEvent = async (event: string, chatId: string = process.env
             const changeResponse: { success: boolean } = await changeLockCode(process.env.ENDPOINT ?? '', process.env.ESEL_TOKEN ?? '', match[2], lockId)
 
             if (changeResponse.success) {
-              let from: string = ''
+              let from = ''
 
               if ((await bot.getChat(chatId)).type === 'channel') {
                 from = msg.author_signature ?? ''
@@ -283,17 +283,17 @@ export const handleAPIEvent = async (event: string, chatId: string = process.env
           await new Promise(resolve => setTimeout(resolve, 3000))
 
           if ((await bot.getChat(chatId)).type !== 'channel') {
-            bot.deleteMessage(
+            await bot.deleteMessage(
               chatId,
               msg.message_id)
 
             if (sentmsg != null) {
-              bot.deleteMessage(
+              await bot.deleteMessage(
                 chatId,
                 sentmsg.message_id)
 
               if (sentmsg.text !== undefined) {
-                sendMessage(
+                await sendMessage(
                   process.env.CHANNEL_ID ?? '',
                   sentmsg.text)
               }
@@ -301,7 +301,7 @@ export const handleAPIEvent = async (event: string, chatId: string = process.env
             return
           }
 
-          bot.deleteMessage(
+          await bot.deleteMessage(
             chatId,
             msg.message_id)
         }
@@ -319,12 +319,12 @@ export const handleAPIEvent = async (event: string, chatId: string = process.env
           await new Promise(resolve => setTimeout(resolve, 3000))
 
           if (sentmsg != null) {
-            bot.deleteMessage(
+            await bot.deleteMessage(
               chatId,
               sentmsg.message_id)
           }
 
-          bot.deleteMessage(
+          await bot.deleteMessage(
             chatId,
             msg.message_id)
         } else {
@@ -340,12 +340,12 @@ export const handleAPIEvent = async (event: string, chatId: string = process.env
 
           await new Promise(resolve => setTimeout(resolve, 3000))
 
-          bot.deleteMessage(
+          await bot.deleteMessage(
             chatId,
             msg.message_id)
 
           if (sentmsg != null) {
-            bot.deleteMessage(
+            await bot.deleteMessage(
               chatId,
               sentmsg.message_id)
           }
@@ -364,12 +364,12 @@ export const handleAPIEvent = async (event: string, chatId: string = process.env
           await new Promise(resolve => setTimeout(resolve, 3000))
 
           if (sentmsg != null) {
-            bot.deleteMessage(
+            await bot.deleteMessage(
               chatId,
               sentmsg.message_id)
           }
 
-          bot.deleteMessage(
+          await bot.deleteMessage(
             chatId,
             msg.message_id)
         } else {
@@ -384,7 +384,7 @@ export const handleAPIEvent = async (event: string, chatId: string = process.env
 
               await stateHandler.addRent(bike.bike_number, finishUrl)
 
-              let from: string = ''
+              let from = ''
 
               if ((await bot.getChat(chatId)).type === 'channel') {
                 from = msg.author_signature ?? ''
@@ -399,17 +399,17 @@ export const handleAPIEvent = async (event: string, chatId: string = process.env
               await new Promise(resolve => setTimeout(resolve, 3000))
 
               if ((await bot.getChat(chatId)).type !== 'channel') {
-                bot.deleteMessage(
+                await bot.deleteMessage(
                   chatId,
                   msg.message_id)
 
                 if (sentmsg != null) {
-                  bot.deleteMessage(
+                  await bot.deleteMessage(
                     chatId,
                     sentmsg.message_id)
 
                   if (sentmsg.text !== undefined) {
-                    sendMessage(
+                    await sendMessage(
                       process.env.CHANNEL_ID ?? '',
                       sentmsg.text)
                   }
@@ -426,12 +426,12 @@ export const handleAPIEvent = async (event: string, chatId: string = process.env
 
               await new Promise(resolve => setTimeout(resolve, 3000))
 
-              bot.deleteMessage(
+              await bot.deleteMessage(
                 chatId,
                 msg.message_id)
 
               if (sentmsg != null) {
-                bot.deleteMessage(
+                await bot.deleteMessage(
                   chatId,
                   sentmsg.message_id)
               }
@@ -443,12 +443,12 @@ export const handleAPIEvent = async (event: string, chatId: string = process.env
 
             await new Promise(resolve => setTimeout(resolve, 3000))
 
-            bot.deleteMessage(
+            await bot.deleteMessage(
               chatId,
               msg.message_id)
 
             if (sentmsg != null) {
-              bot.deleteMessage(
+              await bot.deleteMessage(
                 chatId,
                 sentmsg.message_id)
             }
@@ -469,12 +469,12 @@ export const handleAPIEvent = async (event: string, chatId: string = process.env
           await new Promise(resolve => setTimeout(resolve, 3000))
 
           if (sentmsg != null) {
-            bot.deleteMessage(
+            await bot.deleteMessage(
               chatId,
               sentmsg.message_id)
           }
 
-          bot.deleteMessage(
+          await bot.deleteMessage(
             chatId,
             msg.message_id)
         } else {
@@ -493,12 +493,12 @@ export const handleAPIEvent = async (event: string, chatId: string = process.env
 
             await new Promise(resolve => setTimeout(resolve, 3000))
 
-            bot.deleteMessage(
+            await bot.deleteMessage(
               chatId,
               msg.message_id)
 
             if (sentmsg != null) {
-              bot.deleteMessage(
+              await bot.deleteMessage(
                 chatId,
                 sentmsg.message_id)
             }
@@ -507,12 +507,12 @@ export const handleAPIEvent = async (event: string, chatId: string = process.env
 
             await new Promise(resolve => setTimeout(resolve, 3000))
 
-            bot.deleteMessage(
+            await bot.deleteMessage(
               chatId,
               msg.message_id)
 
             if (sentmsg != null) {
-              bot.deleteMessage(
+              await bot.deleteMessage(
                 chatId,
                 sentmsg.message_id)
             }
@@ -526,14 +526,14 @@ export const handleAPIEvent = async (event: string, chatId: string = process.env
   }
 }
 
-export const handleBikeEvent = async (event: string = 'inspection', chatId: TelegramBot.ChatId = process.env.CHAT_ID ?? '', msg: TelegramBot.Message): Promise<void> => {
+export const handleBikeEvent = async (event = 'inspection', chatId: TelegramBot.ChatId = process.env.CHAT_ID ?? '', msg: TelegramBot.Message): Promise<void> => {
   const match: string[] | undefined = msg.text?.split(' ')
   const expectedDateFormats: string[] = ['DD.MM.YYYY', 'DD.MM.YY', 'D.M.YY', 'D.M.YYYY', 'DD.M.YY', 'DD.M.YYYY', 'D.MM.YY', 'D.MM.YYYY']
-  let validFormat: string = ''
+  let validFormat = ''
 
   if (match !== undefined) {
     if ((event === 'inspection' || event === 'repair')) {
-      let found: number = 0
+      let found = 0
       for (const m of match) {
         if (match.indexOf(m) < 2 || m === '') {
           continue
@@ -556,12 +556,12 @@ export const handleBikeEvent = async (event: string = 'inspection', chatId: Tele
         await new Promise(resolve => setTimeout(resolve, 3000))
 
         if (sentmsg != null) {
-          bot.deleteMessage(
+          await bot.deleteMessage(
             chatId,
             sentmsg.message_id)
         }
 
-        bot.deleteMessage(
+        await bot.deleteMessage(
           chatId,
           msg.message_id)
         return
@@ -579,12 +579,12 @@ export const handleBikeEvent = async (event: string = 'inspection', chatId: Tele
       await new Promise(resolve => setTimeout(resolve, 3000))
 
       if (sentmsg != null) {
-        bot.deleteMessage(
+        await bot.deleteMessage(
           chatId,
           sentmsg.message_id)
       }
 
-      bot.deleteMessage(
+      await bot.deleteMessage(
         chatId,
         msg.message_id)
     } else if (!bike.wiki_link) {
@@ -596,12 +596,12 @@ export const handleBikeEvent = async (event: string = 'inspection', chatId: Tele
       await new Promise(resolve => setTimeout(resolve, 3000))
 
       if (sentmsg != null) {
-        bot.deleteMessage(
+        await bot.deleteMessage(
           chatId,
           sentmsg.message_id)
       }
 
-      bot.deleteMessage(
+      await bot.deleteMessage(
         chatId,
         msg.message_id)
     } else {
@@ -615,10 +615,10 @@ export const handleBikeEvent = async (event: string = 'inspection', chatId: Tele
         const relevantBikeDocId: string = relevantBikeDoc.id
         const relevantBikeDocText: string = relevantBikeDoc.text
 
-        let newValue: string = ''
+        let newValue = ''
 
         if (event === 'inspection' || event === 'repair') {
-          let found: number = 0
+          let found = 0
           for (const m of match) {
             if (match.indexOf(m) < 2 || m === '') {
               continue
@@ -647,7 +647,7 @@ export const handleBikeEvent = async (event: string = 'inspection', chatId: Tele
         let sentmsg: TelegramBot.Message | null
 
         if (response.data != null) {
-          let from: string = ''
+          let from = ''
 
           if ((await bot.getChat(chatId)).type === 'channel') {
             from = msg.author_signature ?? ''
@@ -668,17 +668,17 @@ export const handleBikeEvent = async (event: string = 'inspection', chatId: Tele
         await new Promise(resolve => setTimeout(resolve, 3000))
 
         if ((await bot.getChat(chatId)).type !== 'channel') {
-          bot.deleteMessage(
+          await bot.deleteMessage(
             chatId,
             msg.message_id)
 
           if (sentmsg != null) {
-            bot.deleteMessage(
+            await bot.deleteMessage(
               chatId,
               sentmsg.message_id)
 
             if (sentmsg.text !== undefined) {
-              sendMessage(
+              await sendMessage(
                 process.env.CHANNEL_ID ?? '',
                 sentmsg.text)
             }
@@ -686,7 +686,7 @@ export const handleBikeEvent = async (event: string = 'inspection', chatId: Tele
           return
         }
 
-        bot.deleteMessage(
+        await bot.deleteMessage(
           chatId,
           msg.message_id)
       }
@@ -694,13 +694,13 @@ export const handleBikeEvent = async (event: string = 'inspection', chatId: Tele
   }
 }
 
-export const sendMessage = async (id: TelegramBot.ChatId, msg: string, args: Record<string, unknown> = {}): Promise<Array<TelegramBot.Message | null>> => {
+export const sendMessage = async (id: TelegramBot.ChatId, msg: string, args: Record<string, unknown> = {}): Promise<(TelegramBot.Message | null)[]> => {
   const splitMessage: string[] = msg.split('\n').map(l => `${l}\n`)
   const messages: string[] = []
 
   // check message max length
   if (msg.length > 4095) {
-    let message: string = ''
+    let message = ''
     for (const line of splitMessage) {
       if (msg.includes('```')) { // consider markdown code messages
         if (message.length + 3 + line.length > 4095) {

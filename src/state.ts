@@ -104,13 +104,13 @@ export class StateHandler {
 
   public addRent = async (bikeNumber: string, finishUrl: string): Promise<void> => {
     if (!(await this.rentExists(bikeNumber))) {
-      this.changeRents('add', bikeNumber, finishUrl)
+      await this.changeRents('add', bikeNumber, finishUrl)
     }
   }
 
   public removeRent = async (bikeNumber: string): Promise<void> => {
     if (await this.rentExists(bikeNumber)) {
-      this.changeRents('remove', bikeNumber)
+      await this.changeRents('remove', bikeNumber)
     }
   }
 

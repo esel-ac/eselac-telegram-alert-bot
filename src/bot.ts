@@ -23,13 +23,13 @@ let lastUpdate: moment.Moment = moment()
 const stateHandler: StateHandler = new StateHandler()
 
 const doUpdate = async () => {
-  const feed: { [key: string]: unknown } & Parser.Output<{ [key: string]: unknown }> = await parser.parseURL(
+  const feed: Record<string, unknown> & Parser.Output<Record<string, unknown>> = await parser.parseURL(
     process.env.ENDPOINT + 'maintenance/logentryfeed?format=json'
   )
-  const thresholdGeofenceItems: ({ [key: string]: unknown } & Parser.Item)[] = feed.items.filter(e =>
+  const thresholdGeofenceItems: (Record<string, unknown> & Parser.Item)[] = feed.items.filter(e =>
     ((e.content ?? '').includes('moved above threshold without Rent') || (e.content ?? '').includes('geofence')) &&
-    moment(e.isoDate as string).isAfter(lastUpdate))
-  const autoFinishRentItems: ({ [key: string]: unknown } & Parser.Item)[] = feed.items
+    moment(e.isoDate).isAfter(lastUpdate))
+  const autoFinishRentItems: (Record<string, unknown> & Parser.Item)[] = feed.items
     .filter(e => (e.content ?? '').includes('has been auto finished'))
 
   if (thresholdGeofenceItems.length > 0) {
@@ -38,18 +38,18 @@ const doUpdate = async () => {
 
     thresholdGeofenceItems
       .map(e => e.content)
-      .forEach(msg => {
+      .forEach(async msg => {
         if (msg !== undefined) {
           const bikeId: string | undefined = (msg.match(/\d{4}/g) ?? [])[0]
           const bikePK: RegExpMatchArray | null = msg.match(/\/admin\/bikesharing\/bike\/(\d*)/)
-          let bikeLocsLink: string = ''
+          let bikeLocsLink = ''
           if (bikePK != null) {
             bikeLocsLink =
               '\nhttps://di.esel.ac/admin/bikesharing/location/?bike__id__exact=' +
               bikePK[1] +
               '&o=-5'
           }
-          sendMessage(process.env.CHAT_ID ?? '', msg + bikeLocsLink, {
+          await sendMessage(process.env.CHAT_ID ?? '', msg + bikeLocsLink, {
             parse_mode: 'HTML'
           })
           if (bikeId !== undefined) {
@@ -57,9 +57,8 @@ const doUpdate = async () => {
             const loc: [number, number] = bikes
               .filter(e => e.bike_number === bikeId)
               .map(e => [e.trackers[0].lat, e.trackers[0].lng])[0] as [number, number]
-            if (loc !== undefined) {
-              bot.sendLocation(process.env.CHAT_ID ?? '', ...loc)
-            }
+
+            await bot.sendLocation(process.env.CHAT_ID ?? '', ...loc)
           }
         }
       })
@@ -80,14 +79,14 @@ const doUpdate = async () => {
   }
 
   lastUpdate = thresholdGeofenceItems
-    .map(e => moment(e.isoDate as string))
+    .map(e => moment(e.isoDate))
     .reduce((a, b) => {
       return a.isBefore(b) ? b : a
     }, lastUpdate) // Give maximum or keep current last update
 }
 
 const doBikesCheck = async () => {
-  let msg: string = ''
+  let msg = ''
   const bikeInspections: { bike: string, time: number }[] = []
 
   let bikes: BikeResponse[] = await fetchBikes(process.env.ENDPOINT ?? '', process.env.ESEL_TOKEN ?? '')
@@ -150,7 +149,7 @@ const doAllTrackerOfflineCheck = async (): Promise<void> => {
     if (bikes.every((b) => moment().diff(moment(b.trackers[0].last_reported), 'minutes') > Number(process.env.TRACKER_OFFLINE_THRESHOLD_MINUTES))) {
       const users: string = (process.env.USERS_TO_MENTION ?? '').split(',').map((u) => '@' + u.trim()).join(' ')
 
-      sendMessage(process.env.CHAT_ID ?? '', users + ' Tracker down!')
+      await sendMessage(process.env.CHAT_ID ?? '', users + ' Tracker down!')
       mentionCooldown = moment()
     }
   }
@@ -180,7 +179,7 @@ const doTrackerDeadAndSubscriptionsCheck = async (): Promise<void> => {
       const bike: BikeResponse = bikes.filter(e => Number(e.bike_number) === sub.id)[0]
 
       if (sub.lat !== bike.trackers[0].lat && sub.lng !== bike.trackers[0].lng) {
-        stateHandler.updateSubscription(sub.id, bike.trackers[0].lat, bike.trackers[0].lng)
+        await stateHandler.updateSubscription(sub.id, bike.trackers[0].lat, bike.trackers[0].lng)
 
         await sendMessage(process.env.CHAT_ID ?? '', `Neue Position von Bike ${sub.id}:\n(${moment(bike.trackers[0].last_reported).format('HH:mm:ss – DD.MM.YY (zz)')})`)
         await bot.sendLocation(process.env.CHAT_ID ?? '', bike.trackers[0].lat, bike.trackers[0].lng)
@@ -192,18 +191,18 @@ const doTrackerDeadAndSubscriptionsCheck = async (): Promise<void> => {
 await stateHandler.getState()
 
 if (await stateHandler.getLiveLocation() !== null) {
-  const interval: number = Number(setInterval(sendLiveLocation, 60 * 1000, Number((await stateHandler.getLiveLocation())?.bikeNumber), false))
+  const interval = Number(setInterval(sendLiveLocation, 60 * 1000, Number((await stateHandler.getLiveLocation())?.bikeNumber), false))
 
   await sendLiveLocation(Number((await stateHandler.getLiveLocation())?.bikeNumber), false, interval)
 }
 
-bot.on('polling_error', (msg) => console.error(moment().format('YYYY-MM-DD - HH:mm:ss') + ': ' + msg))
+bot.on('polling_error', (err) => console.error(moment().format('YYYY-MM-DD - HH:mm:ss') + ': ', err.name, err.message, err.cause))
 
-cron.schedule('0 12 * * *', () => { doBikesCheck() }, { runOnInit: false, timezone: 'Europe/Berlin' })
+cron.schedule('0 12 * * *', async () => { await doBikesCheck() }, { runOnInit: false, timezone: 'Europe/Berlin' })
 
-doUpdate()
-doAllTrackerOfflineCheck()
-doTrackerDeadAndSubscriptionsCheck()
+await doUpdate()
+await doAllTrackerOfflineCheck()
+await doTrackerDeadAndSubscriptionsCheck()
 setInterval(doUpdate, Number(process.env.POLLING_INTERVAL) * 1000)
 setInterval(doAllTrackerOfflineCheck, Number(process.env.POLLING_INTERVAL) * 1000)
 setInterval(doTrackerDeadAndSubscriptionsCheck, Number(process.env.POLLING_INTERVAL) * 1000)
