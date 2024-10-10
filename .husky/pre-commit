@@ -1,6 +1,3 @@
-#!/usr/bin/env sh
-. "$(dirname -- "$0")/_/husky.sh"
-
 versionupdate() {
     CURR=$(node -p "require('./package.json').version")
     IFS=. read -r major minor patch <<<"$CURR"
