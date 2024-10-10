@@ -1,15 +1,12 @@
-import { FlatCompat } from '@eslint/eslintrc'
 import pluginN from 'eslint-plugin-n'
 import pluginPromise from 'eslint-plugin-promise'
 import globals from 'globals'
-import path from 'node:path'
-import url from 'node:url'
 import tseslint from 'typescript-eslint'
 
 export default [
-  ...(new FlatCompat({
-    baseDirectory: path.dirname(url.fileURLToPath(import.meta.url))
-  }).extends('eslint-config-standard')),
+  {
+    ignores: ['eslint.config.js'],
+  },
   ...tseslint.configs.strictTypeChecked,
   ...tseslint.configs.stylisticTypeChecked,
   {
