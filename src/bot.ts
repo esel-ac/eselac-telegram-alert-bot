@@ -41,7 +41,7 @@ const doUpdate = async () => {
       .forEach(async msg => {
         if (msg !== undefined) {
           const bikeId: string | undefined = (msg.match(/\d{4}/g) ?? [])[0]
-          const bikePK: RegExpMatchArray | null = msg.match(/\/admin\/bikesharing\/bike\/(\d*)/)
+          const bikePK: RegExpMatchArray | null = /\/admin\/bikesharing\/bike\/(\d*)/.exec(msg)
           let bikeLocsLink = ''
           if (bikePK != null) {
             bikeLocsLink =
@@ -198,7 +198,8 @@ if (await stateHandler.getLiveLocation() !== null) {
 
 bot.on('polling_error', (err) => console.error(moment().format('YYYY-MM-DD - HH:mm:ss') + ': ', err.name, err.message, err.cause))
 
-cron.schedule('0 12 * * *', async () => { await doBikesCheck() }, { runOnInit: false, timezone: 'Europe/Berlin' })
+// eslint-disable-next-line @typescript-eslint/no-empty-function
+cron.schedule('0 12 * * *', Number(process.env.INSPECTION_ALERT) === 1 ? async () => doBikesCheck() : () => {}, { runOnInit: false, timezone: 'Europe/Berlin' })
 
 await doUpdate()
 await doAllTrackerOfflineCheck()
