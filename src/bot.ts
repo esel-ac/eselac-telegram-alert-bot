@@ -45,7 +45,7 @@ const doUpdate = async () => {
          
           if (bikeId != null) {
             bikeLocsLink =
-              `${process.env.BETA_ENDPOINT}/locations?filter=bikeNumber:${bikeId}`
+              `\n${process.env.BETA_ENDPOINT}/locations?filter=bikeNumber:${bikeId}`
           }
           await sendMessage(process.env.CHAT_ID ?? '', msg + bikeLocsLink, {
             parse_mode: 'HTML'
