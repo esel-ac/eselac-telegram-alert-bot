@@ -41,13 +41,11 @@ const doUpdate = async () => {
       .forEach(async msg => {
         if (msg !== undefined) {
           const bikeId: string | undefined = (msg.match(/\d{4}/g) ?? [])[0]
-          const bikePK: RegExpMatchArray | null = /\/admin\/bikesharing\/bike\/(\d*)/.exec(msg)
           let bikeLocsLink = ''
-          if (bikePK != null) {
+         
+          if (bikeId != null) {
             bikeLocsLink =
-              '\nhttps://di.esel.ac/admin/bikesharing/location/?bike__id__exact=' +
-              bikePK[1] +
-              '&o=-5'
+              `${process.env.BETA_ENDPOINT}/locations?filter=bikeNumber:${bikeId}`
           }
           await sendMessage(process.env.CHAT_ID ?? '', msg + bikeLocsLink, {
             parse_mode: 'HTML'
