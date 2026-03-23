@@ -204,7 +204,7 @@ export const sendLiveLocation = async (bikenr: number, start = false, interval?:
       process.env.CHAT_ID ?? 0,
       bike.trackers[0].lat,
       bike.trackers[0].lng,
-      { live_period: 86400 }
+      { live_period: parseInt("0x7FFFFFFF", 16)}
     )
 
     await stateHandler.updateLiveLocation(String(bikenr), msg.message_id, bike.trackers[0].lat, bike.trackers[0].lng, moment(bike.trackers[0].last_reported), interval)
