@@ -160,7 +160,7 @@ export class StateHandler {
       }))
     } else {
       await fs.writeFile(this.path, JSON.stringify({
-        liveLocation: { msgId, lat, lng, time, intervalId: currState.liveLocation?.intervalId },
+        liveLocation: { bikeNumber, msgId, lat, lng, time, intervalId: currState.liveLocation?.intervalId },
         subscriptions: currState.subscriptions,
         rents: currState.rents
       }))
