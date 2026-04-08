@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [1.11.0](https://gitlab.com/eselac/eselac-telegram-alert-bot/compare/v1.10.0...v1.11.0) (2026-04-08)
+
+
+### Features
+
+* automatically unpin message when liveLocation is stopped ([4aa5f3b](https://gitlab.com/eselac/eselac-telegram-alert-bot/commit/4aa5f3b3dd8a74afd31ee25af1afe0d1f93e8e97))
+
 ## [1.10.0](https://gitlab.com/eselac/eselac-telegram-alert-bot/compare/v1.9.0...v1.10.0) (2026-04-08)
 
 
