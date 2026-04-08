@@ -56,13 +56,19 @@ const doUpdate = async () => {
         process.env.ENDPOINT ?? '',
         process.env.ESEL_TOKEN ?? '',
       )
+      const currentState: State = await stateHandler.getState()
 
       thresholdGeofenceItems
         .map((item) => item.content)
         .forEach(async (content) => {
-          if (content !== undefined) {
-            const bikeID: string | undefined = (content.match(/\d{4}/g) ??
-              [])[0]
+          const bikeID: string | undefined = (content?.match(/\d{4}/g) ?? [])[0]
+          if (
+            content != undefined &&
+            !(
+              content.includes('moved above') &&
+              currentState.liveLocation?.bikeNumber === bikeID
+            )
+          ) {
             let bikeLocsLink = ''
 
             if (bikeID != null) {
