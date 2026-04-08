@@ -202,7 +202,7 @@ bot.onText(/\/inspected \d\d\d\d( *$| .*$)/, async (msg) => {
 })
 
 bot.onText(
-  /(\/repaired( *$| (?!\d\d\d\d( *$| .*$)))|\/inspected( *$| (?!\d\d\d\d( *$| .*$)))|\/follow_bike( *$| (?!\d\d\d\d *$))|\/get_code( *$| (?!\d\d\d\d( *$| .*$)))|\/subscribe( *$| (?!\d\d\d\d *$))|\/unsubscribe( *$| (?!\d\d\d\d *$))|\/rent( *$| (?!\d\d\d\d *$))|\/finish_rent( *$| (?!\d\d\d\d *$)))/,
+  /(\/repaired( *$| (?!\d\d\d\d( *$| .*$)))|\/inspected( *$| (?!\d\d\d\d( *$| .*$)))|\/follow_bike( *$| (?!\d\d\d\d *$))|\/get_code( *$| (?!\d\d\d\d( *$| .*$)))|\/rent( *$| (?!\d\d\d\d *$))|\/finish_rent( *$| (?!\d\d\d\d *$)))/,
   async (msg) => {
     if (msg.chat.id === Number(process.env.CHAT_ID)) {
       await replyAndDelete(
@@ -263,62 +263,78 @@ bot.onText(/\/get_todos */, async (msg) => {
   }
 })
 
-bot.onText(/\/subscribe +(\d\d\d\d)(?: *$| .*$)/, async (msg, match) => {
-  if (msg.chat.id === Number(process.env.CHAT_ID) && match != null) {
-    if (!(await stateHandler.addSubscription(Number(match[1])))) {
+bot.onText(/\/subscribe(.*)/, async (msg, match) => {
+  if (msg.chat.id === Number(process.env.CHAT_ID)) {
+    const bikeIDMatch = match?.[1]?.trim().match(/^\d{4}/)
+
+    if (!bikeIDMatch) {
+      await replyAndDelete(
+        process.env.CHAT_ID ?? '',
+        'You need to provide a Bike ID.',
+        msg.message_id,
+      )
+      return
+    }
+    const bikeID = bikeIDMatch[0]
+
+    if (!(await stateHandler.addSubscription(Number(bikeID)))) {
       await sendMessage(
         process.env.CHAT_ID ?? '',
-        `Das Bike mit der Nummer ${match[1]} ist bereits in der Liste der Subscriptions!`,
+        `Das Bike mit der Nummer ${bikeID} ist bereits in der Liste der Subscriptions!`,
         { reply_to_message_id: msg.message_id },
       )
       return
     }
 
-    const bike: BikeResponse | undefined = await getBikeOrUndefined(match[1])
+    const bike: BikeResponse | undefined = await getBikeOrUndefined(bikeID)
 
     if (bike === undefined) {
       await replyAndDelete(
         process.env.CHAT_ID ?? '',
-        `Bike with number ${match[1]} not found.`,
+        `Bike with number ${bikeID} not found.`,
         msg.message_id,
       )
     } else {
       await stateHandler.addSubscription(
-        Number(match[1]),
+        Number(bikeID),
         bike.trackers[0].lat,
         bike.trackers[0].lng,
       )
 
       await sendMessage(
         process.env.CHAT_ID ?? '',
-        `Bike mit der Nummer ${match[1]} der Liste der Subscriptions hinzugefügt. Schreibe \`/unsubscribe ${match[1]}\` zum Beenden. Aktuelle Position:\n(${DateTime.fromISO(bike.trackers[0].last_reported).toFormat('HH:mm:ss – dd.MM.yy (z)')})`,
+        `Bike mit der Nummer ${bikeID} der Liste der Subscriptions hinzugefügt. Schreibe \`/unsubscribe ${bikeID}\` zum Beenden. Aktuelle Position:\n(${DateTime.fromISO(bike.trackers[0].last_reported).toFormat('HH:mm:ss – dd.MM.yy (z)')})`,
         { reply_to_message_id: msg.message_id, parse_mode: 'Markdown' },
-      )
-      await bot.sendLocation(
-        process.env.CHAT_ID ?? '',
-        bike.trackers[0].lat,
-        bike.trackers[0].lng,
       )
     }
   }
 })
 
-bot.onText(/\/unsubscribe +(\d\d\d\d)(?: *$| .*$)/, async (msg, match) => {
-  if (match != null) {
-    if (!(await stateHandler.removeSubscription(Number(match[1])))) {
+bot.onText(/\/unsubscribe(.*)/, async (msg, match) => {
+  if (msg.chat.id === Number(process.env.CHAT_ID)) {
+    const bikeIDMatch = match?.[1]?.trim().match(/^\d{4}/)
+    if (!bikeIDMatch) {
+      await replyAndDelete(
+        process.env.CHAT_ID ?? '',
+        'You need to provide a Bike ID.',
+        msg.message_id,
+      )
+      return
+    }
+    const bikeID = bikeIDMatch[0]
+
+    if (!(await stateHandler.removeSubscription(Number(bikeID)))) {
       await sendMessage(
         process.env.CHAT_ID ?? '',
-        `Das Bike mit der Nummer ${match[1]} ist nicht in der Liste der Subscriptions!`,
+        `Das Bike mit der Nummer ${bikeID} ist nicht in der Liste der Subscriptions!`,
         { reply_to_message_id: msg.message_id },
       )
       return
     }
 
-    await stateHandler.removeSubscription(Number(match[1]))
-
     await sendMessage(
       process.env.CHAT_ID ?? '',
-      `Bike mit der Nummer ${match[1]} aus der Liste der Subscriptions entfernt.`,
+      `Bike mit der Nummer ${bikeID} aus der Liste der Subscriptions entfernt.`,
       { reply_to_message_id: msg.message_id },
     )
   }

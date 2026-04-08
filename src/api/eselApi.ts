@@ -1,3 +1,4 @@
+import { DateTime } from 'luxon'
 import {
   BikeResponse,
   LockFromBikeNumberResponse,
@@ -5,6 +6,9 @@ import {
   UnlockResponse,
 } from '../types.js'
 import { logger } from './logger.js'
+
+let bikeCache: { bikes: BikeResponse[]; timestamp: DateTime } | null = null
+const CACHE_DURATION_SECONDS = 30
 
 export const fetchBikes = async (
   endpoint: string,
@@ -145,9 +149,18 @@ export const finishRent = async (
 export const getBikeOrUndefined = async (
   bikeNumber: string,
 ): Promise<BikeResponse | undefined> => {
-  const bikes: BikeResponse[] = await fetchBikes(
-    process.env.ENDPOINT ?? '',
-    process.env.ESEL_TOKEN ?? '',
-  )
-  return bikes.find((e) => e.bike_number === bikeNumber)
+  const now = DateTime.now()
+
+  if (
+    !bikeCache ||
+    now.diff(bikeCache.timestamp, 'seconds').seconds > CACHE_DURATION_SECONDS
+  ) {
+    const bikes = await fetchBikes(
+      process.env.ENDPOINT ?? '',
+      process.env.ESEL_TOKEN ?? '',
+    )
+    bikeCache = { bikes, timestamp: now }
+  }
+
+  return bikeCache.bikes.find((bike) => bike.bike_number === bikeNumber)
 }

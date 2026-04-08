@@ -2,11 +2,12 @@ import * as fsSync from 'fs'
 import * as fs from 'fs/promises'
 import { DateTime } from 'luxon'
 import { logger } from './api/logger.js'
-import { BikeSubscription, LiveLocation, State } from './types.js'
+import { LiveLocation, State } from './types.js'
 
 export class StateHandler {
   path: string
   initialData: State
+  private updateQueue: Promise<void> = Promise.resolve()
 
   constructor() {
     this.path = './state'
@@ -17,76 +18,21 @@ export class StateHandler {
     }
   }
 
+  private queueUpdate = (updater: (state: State) => State): Promise<void> => {
+    this.updateQueue = this.updateQueue.then(async () => {
+      const currentState = await this.getState()
+      const newState = updater(currentState)
+      await this.saveState(newState)
+    })
+    return this.updateQueue
+  }
+
   private saveState = async (state: State): Promise<void> => {
     await fs.writeFile(this.path, JSON.stringify(state))
   }
 
   private createFile = async (): Promise<void> => {
     await this.saveState(this.initialData)
-  }
-
-  private changeSubscriptions = async (
-    type: 'subscribe' | 'unsubscribe',
-    id: number,
-    lat: number | null = null,
-    lng: number | null = null,
-  ): Promise<boolean> => {
-    const currState: State = await this.getState()
-
-    switch (type) {
-      case 'subscribe':
-        if (currState.subscriptions.some((sub) => sub.id === id)) {
-          return false
-        } else {
-          if (lat != null && lng != null) {
-            await this.saveState({
-              ...currState,
-              subscriptions: currState.subscriptions.concat({ id, lat, lng }),
-            })
-          }
-          return true
-        }
-
-      case 'unsubscribe':
-        if (!currState.subscriptions.some((sub) => sub.id === id)) {
-          return false
-        } else {
-          await this.saveState({
-            ...currState,
-            subscriptions: currState.subscriptions.filter(
-              (sub) => sub.id !== id,
-            ),
-          })
-          return true
-        }
-    }
-  }
-
-  private changeRents = async (
-    type: 'add' | 'remove',
-    bikeNumber: string,
-    finishUrl?: string,
-  ): Promise<void> => {
-    const currState: State = await this.getState()
-
-    switch (type) {
-      case 'add':
-        await this.saveState({
-          ...currState,
-          rents: currState.rents.concat({
-            bikeNumber,
-            finishUrl: finishUrl ?? '',
-          }),
-        })
-        break
-      case 'remove':
-        await this.saveState({
-          ...currState,
-          rents: currState.rents.filter(
-            (rent) => rent.bikeNumber !== bikeNumber,
-          ),
-        })
-    }
   }
 
   public getState = async (): Promise<State> => {
@@ -115,12 +61,10 @@ export class StateHandler {
   }
 
   public stopLiveLocation = async (): Promise<void> => {
-    const currState: State = await this.getState()
-
-    await this.saveState({
+    await this.queueUpdate((currState) => ({
       ...currState,
       liveLocation: null,
-    })
+    }))
   }
 
   public addSubscription = async (
@@ -128,26 +72,56 @@ export class StateHandler {
     lat: number | null = null,
     lng: number | null = null,
   ): Promise<boolean> => {
-    return this.changeSubscriptions('subscribe', id, lat, lng)
+    const currentState = await this.getState()
+    if (currentState.subscriptions.some((sub) => sub.id === id)) {
+      return false
+    }
+
+    if (lat != null && lng != null) {
+      await this.queueUpdate((currState) => ({
+        ...currState,
+        subscriptions: currState.subscriptions.concat({ id, lat, lng }),
+      }))
+    }
+    return true
   }
 
   public removeSubscription = async (id: number): Promise<boolean> => {
-    return this.changeSubscriptions('unsubscribe', id)
+    const currentState = await this.getState()
+    if (!currentState.subscriptions.some((sub) => sub.id === id)) {
+      return false
+    }
+
+    await this.queueUpdate((currState) => ({
+      ...currState,
+      subscriptions: currState.subscriptions.filter((sub) => sub.id !== id),
+    }))
+    return true
   }
 
   public addRent = async (
     bikeNumber: string,
     finishUrl: string,
   ): Promise<void> => {
-    if (!(await this.rentExists(bikeNumber))) {
-      await this.changeRents('add', bikeNumber, finishUrl)
-    }
+    await this.queueUpdate((currState) => {
+      if (currState.rents.some((rent) => rent.bikeNumber === bikeNumber)) {
+        return currState // Do nothing if rent already exists
+      }
+      return {
+        ...currState,
+        rents: currState.rents.concat({
+          bikeNumber,
+          finishUrl: finishUrl,
+        }),
+      }
+    })
   }
 
   public removeRent = async (bikeNumber: string): Promise<void> => {
-    if (await this.rentExists(bikeNumber)) {
-      await this.changeRents('remove', bikeNumber)
-    }
+    await this.queueUpdate((currState) => ({
+      ...currState,
+      rents: currState.rents.filter((rent) => rent.bikeNumber !== bikeNumber),
+    }))
   }
 
   public rentExists = async (bikeNumber: string): Promise<boolean> => {
@@ -171,20 +145,17 @@ export class StateHandler {
     lng: number,
   ): Promise<void> => {
     const currState: State = await this.getState()
-    const relevantSub: BikeSubscription | undefined =
-      currState.subscriptions.find((s) => s.id === id)
-
-    if (relevantSub !== undefined) {
-      const newSubs: BikeSubscription[] = [
-        ...currState.subscriptions.filter((s) => s.id !== id),
-        { id, lat, lng },
-      ]
-
-      await this.saveState({
-        ...currState,
-        subscriptions: newSubs,
-      })
+    if (!currState.subscriptions.some((sub) => sub.id === id)) {
+      return
     }
+
+    await this.queueUpdate((state) => {
+      const otherSubs = state.subscriptions.filter((sub) => sub.id !== id)
+      return {
+        ...state,
+        subscriptions: [...otherSubs, { id, lat, lng }],
+      }
+    })
   }
 
   public getLiveLocation = async (): Promise<LiveLocation | null> => {
@@ -202,11 +173,7 @@ export class StateHandler {
     intervalID: number | null = null,
     communityMsgID?: number,
   ): Promise<void> => {
-    const currState: State = await this.getState()
-    const targetIntervalID =
-      intervalID ?? currState.liveLocation?.intervalID ?? 0
-
-    await this.saveState({
+    await this.queueUpdate((currState) => ({
       ...currState,
       liveLocation: {
         bikeNumber,
@@ -214,8 +181,8 @@ export class StateHandler {
         lat,
         lng,
         time,
-        intervalID: targetIntervalID,
+        intervalID: intervalID ?? currState.liveLocation?.intervalID ?? 0,
       },
-    })
+    }))
   }
 }
