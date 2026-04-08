@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [1.10.0](https://gitlab.com/eselac/eselac-telegram-alert-bot/compare/v1.9.0...v1.10.0) (2026-04-08)
+
+
+### Features
+
+* pin liveLocation messages on start ([6e4eb80](https://gitlab.com/eselac/eselac-telegram-alert-bot/commit/6e4eb808f04bf1956082c41bdab7d92097ac1dab))
+* reduce api calls by adding bike cache, simplify command handling, introduce state queue ([4740dbd](https://gitlab.com/eselac/eselac-telegram-alert-bot/commit/4740dbd17c09b66a9f857dadada4757b8e8845be))
+
 ## [1.9.0](https://gitlab.com/eselac/eselac-telegram-alert-bot/compare/v1.8.0...v1.9.0) (2026-04-08)
 
 
