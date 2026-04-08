@@ -3,6 +3,7 @@ import {
   DocumentResponse,
   DocumentUpdateResponse,
 } from '../types.js'
+import { logger } from './logger.js'
 
 export const fetchWikiDocument = async (
   baseurl: string,
@@ -25,7 +26,10 @@ export const fetchWikiDocument = async (
   if (response.ok && response.status === 200) {
     return (await response.json()) as DocumentResponse
   } else {
-    console.error('Error while quering wiki document:', response.statusText)
+    logger.error(
+      { statusText: response.statusText },
+      'Error while querying wiki document',
+    )
     throw new Error(response.statusText)
   }
 }
@@ -50,9 +54,9 @@ export const fetchWikiDocumentList = async (
   if (response.ok && response.status === 200) {
     return (await response.json()) as DocumentListResponse
   } else {
-    console.error(
-      'Error while fetching Wiki Document List:',
-      response.statusText,
+    logger.error(
+      { statusText: response.statusText },
+      'Error while fetching Wiki Document List',
     )
     throw new Error(response.statusText)
   }
@@ -80,7 +84,10 @@ export const updateWikiDocument = async (
   if (response.ok && response.status === 200) {
     return (await response.json()) as DocumentUpdateResponse
   } else {
-    console.error('Error while updating Wiki Document:', response.statusText)
+    logger.error(
+      { statusText: response.statusText },
+      'Error while updating Wiki Document',
+    )
     throw new Error(response.statusText)
   }
 }

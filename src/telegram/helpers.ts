@@ -1,6 +1,7 @@
 import { DateTime, Settings } from 'luxon'
 import TelegramBot from 'node-telegram-bot-api'
 import { fetchBikes } from '../api/eselApi.js'
+import { logger } from '../api/logger.js'
 import { bot } from '../commands.js'
 import { StateHandler } from '../state.js'
 import { BikeResponse, State } from '../types.js'
@@ -52,8 +53,8 @@ export const sendMessage = async (
       }
     }
     return [first]
-  } catch (e) {
-    console.error('Error while sending message', e)
+  } catch (err) {
+    logger.error({ err }, 'Error while sending message')
     return [null]
   }
 }
@@ -162,16 +163,19 @@ export const replyAndDelete = async (
   if (msgIdToAck != null) {
     try {
       await bot.deleteMessage(chatId, msgIdToAck)
-    } catch {
-      // noop
+    } catch (err) {
+      logger.debug({ err, msgIdToAck }, 'Failed to delete acknowledged message')
     }
   }
 
   if (sentMsg != null) {
     try {
       await bot.deleteMessage(chatId, sentMsg.message_id)
-    } catch {
-      // noop
+    } catch (err) {
+      logger.debug(
+        { err, msgId: sentMsg.message_id },
+        'Failed to delete sent message',
+      )
     }
 
     if (forwardOnSuccess) {
@@ -180,8 +184,8 @@ export const replyAndDelete = async (
         if (chat.type !== 'channel' && sentMsg.text) {
           await sendMessage(process.env.CHANNEL_ID ?? '', sentMsg.text)
         }
-      } catch (e) {
-        console.error('Failed to forward message:', e)
+      } catch (err) {
+        logger.error({ err }, 'Failed to forward message')
       }
     }
   }

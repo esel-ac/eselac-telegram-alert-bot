@@ -2,6 +2,7 @@ import { configDotenv } from 'dotenv'
 import { DateTime, Settings } from 'luxon'
 import TelegramBot from 'node-telegram-bot-api'
 import { getBikeOrUndefined } from './api/eselApi.js'
+import { logger } from './api/logger.js'
 import { fetchWikiDocumentList } from './api/wikiApi.js'
 import { StateHandler } from './state.js'
 import { handleAPIEvent, handleBikeEvent } from './telegram/handlers.js'
@@ -435,7 +436,7 @@ bot.on('callback_query', async (query) => {
         communityMsg.message_id,
       )
     } catch (e) {
-      console.error(e)
+      logger.error({ err: e }, 'Error handling start_hunt callback query')
     }
   } else if (query.data === 'end_hunt') {
     await bot.editMessageReplyMarkup(

@@ -4,6 +4,7 @@ import {
   RentStartResponse,
   UnlockResponse,
 } from '../types.js'
+import { logger } from './logger.js'
 
 export const fetchBikes = async (
   endpoint: string,
@@ -19,7 +20,10 @@ export const fetchBikes = async (
   if (response.ok && response.status === 200) {
     return (await response.json()) as BikeResponse[]
   } else {
-    console.error('Error while quering bikes:', response.statusText)
+    logger.error(
+      { statusText: response.statusText },
+      'Error while querying bikes',
+    )
     throw new Error(response.statusText)
   }
 }
@@ -43,9 +47,9 @@ export const fetchLock = async (
   )
   if (response.ok && response.status === 200)
     return (await response.json()) as LockFromBikeNumberResponse
-  console.error(
-    'Error while fetching Lock from Bike number:',
-    response.statusText,
+  logger.error(
+    { statusText: response.statusText },
+    'Error while fetching Lock from Bike number',
   )
   throw new Error(response.statusText)
 }
@@ -69,7 +73,10 @@ export const changeLockCode = async (
   )
   if (response.ok && response.status === 200)
     return (await response.json()) as { success: boolean }
-  console.error('Error while changing Lock code:', response.statusText)
+  logger.error(
+    { statusText: response.statusText },
+    'Error while changing Lock code',
+  )
   throw new Error(response.statusText)
 }
 
@@ -88,10 +95,9 @@ export const startRent = async (
   })
   if (response.ok && response.status === 201)
     return (await response.json()) as RentStartResponse
-  console.error(
+  logger.error(
+    { statusText: response.statusText, body: await response.text() },
     'Error while starting rent',
-    response.statusText,
-    await response.text(),
   )
   throw new Error(response.statusText)
 }
@@ -109,7 +115,10 @@ export const unlock = async (
   })
   if (response.ok && response.status === 200)
     return (await response.json()) as UnlockResponse
-  console.error('Error while unlocking bike', response.statusText)
+  logger.error(
+    { statusText: response.statusText },
+    'Error while unlocking bike',
+  )
   throw new Error(response.statusText)
 }
 
@@ -126,7 +135,10 @@ export const finishRent = async (
   })
   if (response.ok && response.status === 200)
     return (await response.json()) as { success: boolean }
-  console.error('Error while finishing rent', response.statusText)
+  logger.error(
+    { statusText: response.statusText },
+    'Error while finishing rent',
+  )
   throw new Error(response.statusText)
 }
 

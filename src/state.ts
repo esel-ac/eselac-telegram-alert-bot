@@ -1,6 +1,7 @@
 import * as fsSync from 'fs'
 import * as fs from 'fs/promises'
 import { DateTime } from 'luxon'
+import { logger } from './api/logger.js'
 import { BikeSubscription, LiveLocation, State } from './types.js'
 
 export class StateHandler {
@@ -92,6 +93,7 @@ export class StateHandler {
     try {
       fsSync.statSync(this.path)
     } catch {
+      logger.info('State file not found. Creating a new initial state file.')
       await this.createFile()
       return this.initialData
     }
