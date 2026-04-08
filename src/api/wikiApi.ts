@@ -8,7 +8,7 @@ import { logger } from './logger.js'
 export const fetchWikiDocument = async (
   baseurl: string,
   token: string,
-  shareId: string,
+  shareID: string,
 ): Promise<DocumentResponse> => {
   const response: Response = await fetch(
     'https://' + baseurl + '/api/documents.info',
@@ -19,7 +19,7 @@ export const fetchWikiDocument = async (
         'Content-Type': 'application/json',
         Accept: 'application/json',
       },
-      body: JSON.stringify({ shareId }),
+      body: JSON.stringify({ shareID }),
     },
   )
 
@@ -65,7 +65,7 @@ export const fetchWikiDocumentList = async (
 export const updateWikiDocument = async (
   baseurl: string,
   token: string,
-  docId: string,
+  docID: string,
   replaceText: string,
 ): Promise<DocumentUpdateResponse> => {
   const response: Response = await fetch(
@@ -77,7 +77,7 @@ export const updateWikiDocument = async (
         'Content-Type': 'application/json',
         Accept: 'application/json',
       },
-      body: JSON.stringify({ id: docId, text: replaceText }),
+      body: JSON.stringify({ id: docID, text: replaceText }),
     },
   )
 
@@ -114,9 +114,9 @@ export const getOption = (option = 'inspection', text: string): string => {
   const searchString =
     option === 'inspection' ? 'Letzte Inspektion' : 'Letzte Reparatur'
   const tableToEndString: string = text.slice(text.indexOf('|'))
-  const endIdx = tableToEndString.indexOf('#')
+  const endIDx = tableToEndString.indexOf('#')
   const tableString: string =
-    endIdx === -1 ? tableToEndString : tableToEndString.slice(0, endIdx)
+    endIDx === -1 ? tableToEndString : tableToEndString.slice(0, endIDx)
 
   return (
     tableString

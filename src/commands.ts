@@ -98,29 +98,29 @@ bot.onText(/\/stop *.*/, async (msg) => {
     } else {
       await bot.stopMessageLiveLocation({
         chat_id: process.env.CHAT_ID,
-        message_id: currState.liveLocation.msgIds.admin,
+        message_id: currState.liveLocation.msgIDs.admin,
       })
 
       if (
         Number(process.env.COMMUNITY_HUNT) === 1 &&
-        currState.liveLocation.msgIds.community != null
+        currState.liveLocation.msgIDs.community != null
       ) {
         await bot.stopMessageLiveLocation({
           chat_id: process.env.COMMUNITY_HUNT_CHAT_ID,
-          message_id: currState.liveLocation.msgIds.community,
+          message_id: currState.liveLocation.msgIDs.community,
         })
         await bot.editMessageReplyMarkup(
           {
             inline_keyboard: [],
           },
           {
-            message_id: currState.liveLocation.msgIds.admin,
+            message_id: currState.liveLocation.msgIDs.admin,
             chat_id: process.env.CHAT_ID,
           },
         )
       }
 
-      clearInterval(currState.liveLocation.intervalId)
+      clearInterval(currState.liveLocation.intervalID)
 
       await stateHandler.stopLiveLocation()
 
@@ -142,7 +142,7 @@ bot.onText(/\/ping *.*/, async (msg) => {
       await sendMessage(
         process.env.CHAT_ID ?? '',
         `The last location of this Live Location was at (${currLoc.lat}, ${currLoc.lng}) at ${currLoc.time.toFormat('dd-MM-yyyy HH:mm')}.`,
-        { reply_to_message_id: currLoc.msgIds.admin },
+        { reply_to_message_id: currLoc.msgIDs.admin },
       )
     }
   }
@@ -352,7 +352,7 @@ bot.on('callback_query', async (query) => {
           ],
         },
         {
-          message_id: currState.liveLocation?.msgIds.admin,
+          message_id: currState.liveLocation?.msgIDs.admin,
           chat_id: process.env.CHAT_ID,
         },
       )
@@ -428,11 +428,11 @@ bot.on('callback_query', async (query) => {
 
       await stateHandler.updateLiveLocation(
         currState.liveLocation?.bikeNumber ?? '',
-        currState.liveLocation?.msgIds.admin ?? 0,
+        currState.liveLocation?.msgIDs.admin ?? 0,
         currState.liveLocation?.lat ?? 0,
         currState.liveLocation?.lng ?? 0,
         currState.liveLocation?.time ?? DateTime.now(),
-        currState.liveLocation?.intervalId ?? null,
+        currState.liveLocation?.intervalID ?? null,
         communityMsg.message_id,
       )
     } catch (e) {
@@ -444,22 +444,22 @@ bot.on('callback_query', async (query) => {
         inline_keyboard: [],
       },
       {
-        message_id: currState.liveLocation?.msgIds.admin,
+        message_id: currState.liveLocation?.msgIDs.admin,
         chat_id: process.env.CHAT_ID,
       },
     )
     await bot.stopMessageLiveLocation({
       chat_id: process.env.COMMUNITY_HUNT_CHAT_ID,
-      message_id: currState.liveLocation?.msgIds.community ?? undefined,
+      message_id: currState.liveLocation?.msgIDs.community ?? undefined,
     })
 
     await stateHandler.updateLiveLocation(
       currState.liveLocation?.bikeNumber ?? '',
-      currState.liveLocation?.msgIds.admin ?? 0,
+      currState.liveLocation?.msgIDs.admin ?? 0,
       currState.liveLocation?.lat ?? 0,
       currState.liveLocation?.lng ?? 0,
       currState.liveLocation?.time ?? DateTime.now(),
-      currState.liveLocation?.intervalId ?? null,
+      currState.liveLocation?.intervalID ?? null,
       undefined,
     )
   }

@@ -58,10 +58,10 @@ export const changeLockCode = async (
   endpoint: string,
   token: string,
   code: string,
-  lockId: number,
+  lockID: number,
 ): Promise<{ success: boolean }> => {
   const response: Response = await fetch(
-    endpoint + 'lock/' + lockId + '/change_code',
+    endpoint + 'lock/' + lockID + '/change_code',
     {
       method: 'POST',
       headers: {

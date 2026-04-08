@@ -195,26 +195,26 @@ export class StateHandler {
 
   public updateLiveLocation = async (
     bikeNumber: string,
-    msgId: number,
+    msgID: number,
     lat: number,
     lng: number,
     time: DateTime,
-    intervalId: number | null = null,
-    communityMsgId?: number,
+    intervalID: number | null = null,
+    communityMsgID?: number,
   ): Promise<void> => {
     const currState: State = await this.getState()
-    const targetIntervalId =
-      intervalId ?? currState.liveLocation?.intervalId ?? 0
+    const targetIntervalID =
+      intervalID ?? currState.liveLocation?.intervalID ?? 0
 
     await this.saveState({
       ...currState,
       liveLocation: {
         bikeNumber,
-        msgIds: { admin: msgId, community: communityMsgId ?? null },
+        msgIDs: { admin: msgID, community: communityMsgID ?? null },
         lat,
         lng,
         time,
-        intervalId: targetIntervalId,
+        intervalID: targetIntervalID,
       },
     })
   }

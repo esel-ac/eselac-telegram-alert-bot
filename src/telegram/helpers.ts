@@ -80,7 +80,7 @@ export const sendLiveLocation = async (
 
   // We need this, otherwise the markup gets lost on edit
   const liveLocationReplyMarkup: TelegramBot.InlineKeyboardMarkup =
-    currState.liveLocation?.msgIds.community != null ?
+    currState.liveLocation?.msgIDs.community != null ?
       {
         inline_keyboard: [
           [
@@ -126,23 +126,23 @@ export const sendLiveLocation = async (
     ) {
       await bot.editMessageLiveLocation(tracker.lat, tracker.lng, {
         chat_id: process.env.CHAT_ID,
-        message_id: currState.liveLocation.msgIds.admin,
+        message_id: currState.liveLocation.msgIDs.admin,
         reply_markup: liveLocationReplyMarkup,
       })
       await stateHandler.updateLiveLocation(
         String(bikeNumber),
-        currState.liveLocation.msgIds.admin,
+        currState.liveLocation.msgIDs.admin,
         tracker.lat,
         tracker.lng,
         DateTime.fromISO(tracker.last_reported),
         interval,
-        currState.liveLocation.msgIds.community ?? undefined,
+        currState.liveLocation.msgIDs.community ?? undefined,
       )
 
-      if (currState.liveLocation.msgIds.community != null) {
+      if (currState.liveLocation.msgIDs.community != null) {
         await bot.editMessageLiveLocation(tracker.lat, tracker.lng, {
           chat_id: process.env.COMMUNITY_HUNT_CHAT_ID,
-          message_id: currState.liveLocation.msgIds.community,
+          message_id: currState.liveLocation.msgIDs.community,
         })
       }
     }
@@ -150,37 +150,37 @@ export const sendLiveLocation = async (
 }
 
 export const replyAndDelete = async (
-  chatId: TelegramBot.ChatId,
+  chatID: TelegramBot.ChatId,
   text: string,
-  msgIdToAck?: number,
+  msgIDToAck?: number,
   forwardOnSuccess = false,
 ): Promise<void> => {
-  const sentMsgs = await sendMessage(chatId, text)
+  const sentMsgs = await sendMessage(chatID, text)
   const sentMsg = sentMsgs[0]
 
   await new Promise((resolve) => setTimeout(resolve, 3000))
 
-  if (msgIdToAck != null) {
+  if (msgIDToAck != null) {
     try {
-      await bot.deleteMessage(chatId, msgIdToAck)
+      await bot.deleteMessage(chatID, msgIDToAck)
     } catch (err) {
-      logger.debug({ err, msgIdToAck }, 'Failed to delete acknowledged message')
+      logger.debug({ err, msgIDToAck }, 'Failed to delete acknowledged message')
     }
   }
 
   if (sentMsg != null) {
     try {
-      await bot.deleteMessage(chatId, sentMsg.message_id)
+      await bot.deleteMessage(chatID, sentMsg.message_id)
     } catch (err) {
       logger.debug(
-        { err, msgId: sentMsg.message_id },
+        { err, msgID: sentMsg.message_id },
         'Failed to delete sent message',
       )
     }
 
     if (forwardOnSuccess) {
       try {
-        const chat = await bot.getChat(chatId)
+        const chat = await bot.getChat(chatID)
         if (chat.type !== 'channel' && sentMsg.text) {
           await sendMessage(process.env.CHANNEL_ID ?? '', sentMsg.text)
         }

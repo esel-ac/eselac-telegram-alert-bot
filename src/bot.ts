@@ -61,12 +61,12 @@ const doUpdate = async () => {
         .map((item) => item.content)
         .forEach(async (content) => {
           if (content !== undefined) {
-            const bikeId: string | undefined = (content.match(/\d{4}/g) ??
+            const bikeID: string | undefined = (content.match(/\d{4}/g) ??
               [])[0]
             let bikeLocsLink = ''
 
-            if (bikeId != null) {
-              bikeLocsLink = `\n${process.env.BETA_ENDPOINT ?? ''}/locations?filter=bikeNumber:${bikeId}`
+            if (bikeID != null) {
+              bikeLocsLink = `\n${process.env.BETA_ENDPOINT ?? ''}/locations?filter=bikeNumber:${bikeID}`
             }
             await sendMessage(
               process.env.CHAT_ID ?? '',
@@ -75,10 +75,10 @@ const doUpdate = async () => {
                 parse_mode: 'HTML',
               },
             )
-            if (bikeId !== undefined) {
+            if (bikeID !== undefined) {
               // Look up the location of the bike and send a telegram location along with the message
               const location: [number, number] = bikes
-                .filter((bike) => bike.bike_number === bikeId)
+                .filter((bike) => bike.bike_number === bikeID)
                 .map((bike) => [
                   bike.trackers[0].lat,
                   bike.trackers[0].lng,
@@ -95,14 +95,14 @@ const doUpdate = async () => {
         .map((item) => item.content)
         .forEach(async (content) => {
           if (content !== undefined) {
-            const bikeId: string | undefined = (content.match(/\d{4}/g) ??
+            const bikeID: string | undefined = (content.match(/\d{4}/g) ??
               [])[0]
 
             if (
-              bikeId !== undefined &&
-              (await stateHandler.rentExists(bikeId))
+              bikeID !== undefined &&
+              (await stateHandler.rentExists(bikeID))
             ) {
-              await stateHandler.removeRent(bikeId)
+              await stateHandler.removeRent(bikeID)
             }
           }
         })

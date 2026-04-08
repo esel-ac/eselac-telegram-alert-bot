@@ -24,17 +24,17 @@ Settings.defaultLocale = 'de-DE'
 const stateHandler = new StateHandler()
 
 const getSenderName = async (
-  chatId: string | number,
+  chatID: string | number,
   msg: TelegramBot.Message,
 ): Promise<string> => {
-  const chat = await bot.getChat(chatId)
+  const chat = await bot.getChat(chatID)
   if (chat.type === 'channel') return msg.author_signature ?? ''
   return msg.from?.first_name ?? ''
 }
 
 export const handleAPIEvent = async (
   event: string,
-  chatId: string = process.env.CHAT_ID ?? '',
+  chatID: string = process.env.CHAT_ID ?? '',
   msg: TelegramBot.Message,
 ): Promise<void> => {
   try {
@@ -47,7 +47,7 @@ export const handleAPIEvent = async (
       case 'changeLockCode': {
         if (bike === undefined) {
           await replyAndDelete(
-            chatId,
+            chatID,
             `Bike with number ${match[1]} not found.`,
             msg.message_id,
           )
@@ -61,7 +61,7 @@ export const handleAPIEvent = async (
         )
         if (!lockResponse.success || lockResponse.data == null) {
           await replyAndDelete(
-            chatId,
+            chatID,
             `There was an error while trying to fetch the lock of bike ${bike.bike_number}.`,
             msg.message_id,
           )
@@ -75,16 +75,16 @@ export const handleAPIEvent = async (
           lockResponse.data.lock.pk,
         )
         if (changeResponse.success) {
-          const from = await getSenderName(chatId, msg)
+          const from = await getSenderName(chatID, msg)
           await replyAndDelete(
-            chatId,
+            chatID,
             `Unlock code for the lock of Bike ${bike.bike_number} successfully updated by ${from}.`,
             msg.message_id,
             true,
           )
         } else {
           await replyAndDelete(
-            chatId,
+            chatID,
             `There was an error while trying to update the unlock code for the lock of bike ${bike.bike_number}.`,
             msg.message_id,
           )
@@ -94,7 +94,7 @@ export const handleAPIEvent = async (
       case 'getLockCode': {
         if (bike === undefined) {
           await replyAndDelete(
-            chatId,
+            chatID,
             `Bike with number ${match[1]} not found.`,
             msg.message_id,
           )
@@ -108,13 +108,13 @@ export const handleAPIEvent = async (
         )
         if (lockResponse.success && lockResponse.data != null) {
           await replyAndDelete(
-            chatId,
+            chatID,
             `The code of bike ${bike.bike_number} is ${lockResponse.data.lock.unlock_key}.`,
             msg.message_id,
           )
         } else {
           await replyAndDelete(
-            chatId,
+            chatID,
             `There was an error while trying to fetch the lock of bike ${bike.bike_number}.`,
             msg.message_id,
           )
@@ -124,7 +124,7 @@ export const handleAPIEvent = async (
       case 'startRent': {
         if (bike === undefined) {
           await replyAndDelete(
-            chatId,
+            chatID,
             `Bike with number ${match[1]} not found.`,
             msg.message_id,
           )
@@ -132,7 +132,7 @@ export const handleAPIEvent = async (
         }
         if (await stateHandler.rentExists(bike.bike_number)) {
           await replyAndDelete(
-            chatId,
+            chatID,
             `There already exists a rent for bike ${bike.bike_number}.`,
             msg.message_id,
           )
@@ -149,9 +149,9 @@ export const handleAPIEvent = async (
             bike.bike_number,
             startRentResponse.finish_url,
           )
-          const from = await getSenderName(chatId, msg)
+          const from = await getSenderName(chatID, msg)
           await replyAndDelete(
-            chatId,
+            chatID,
             `A rent has been started for bike ${bike.bike_number} by ${from}.`,
             msg.message_id,
             true,
@@ -163,18 +163,18 @@ export const handleAPIEvent = async (
           )
           if (unlockResponse != null) {
             await replyAndDelete(
-              chatId,
+              chatID,
               `The code of bike ${bike.bike_number} is ${unlockResponse.data.unlock_key}.`,
             )
           } else {
             await replyAndDelete(
-              chatId,
+              chatID,
               `There was an error while trying to unlock bike ${bike.bike_number}.`,
             )
           }
         } else {
           await replyAndDelete(
-            chatId,
+            chatID,
             `There was an error while trying to rent bike ${bike.bike_number}.`,
             msg.message_id,
           )
@@ -184,7 +184,7 @@ export const handleAPIEvent = async (
       case 'finishRent': {
         if (bike === undefined) {
           await replyAndDelete(
-            chatId,
+            chatID,
             `Bike with number ${match[1]} not found.`,
             msg.message_id,
           )
@@ -192,7 +192,7 @@ export const handleAPIEvent = async (
         }
         if (!(await stateHandler.rentExists(bike.bike_number))) {
           await replyAndDelete(
-            chatId,
+            chatID,
             `There is no running rent for bike ${bike.bike_number}.`,
             msg.message_id,
           )
@@ -206,13 +206,13 @@ export const handleAPIEvent = async (
         if (finishRentResponse != null) {
           await stateHandler.removeRent(bike.bike_number)
           await replyAndDelete(
-            chatId,
+            chatID,
             `Rent for bike ${bike.bike_number} successfully finished.`,
             msg.message_id,
           )
         } else {
           await replyAndDelete(
-            chatId,
+            chatID,
             `There was an error while trying to finish the rent for bike ${bike.bike_number}.`,
             msg.message_id,
           )
@@ -221,13 +221,13 @@ export const handleAPIEvent = async (
       }
     }
   } catch (err) {
-    logger.error({ err, event, chatId }, 'Unhandled error in handleAPIEvent')
+    logger.error({ err, event, chatID }, 'Unhandled error in handleAPIEvent')
   }
 }
 
 export const handleBikeEvent = async (
   event = 'inspection',
-  chatId: TelegramBot.ChatId = process.env.CHAT_ID ?? '',
+  chatID: TelegramBot.ChatId = process.env.CHAT_ID ?? '',
   msg: TelegramBot.Message,
 ): Promise<void> => {
   try {
@@ -254,7 +254,7 @@ export const handleBikeEvent = async (
 
         if (!validFormat) {
           await replyAndDelete(
-            chatId,
+            chatID,
             `The provided Date ${newValue} is not in a valid Date format. Please conform to DD.MM.YYYY.`,
             msg.message_id,
           )
@@ -272,14 +272,14 @@ export const handleBikeEvent = async (
 
     if (bike === undefined) {
       await replyAndDelete(
-        chatId,
+        chatID,
         `Bike with number ${match[1]} not found.`,
         msg.message_id,
       )
       return
     } else if (!bike.wiki_link) {
       await replyAndDelete(
-        chatId,
+        chatID,
         `Bike with number ${match[1]} has no wiki link provided in the Backend.`,
         msg.message_id,
       )
@@ -309,23 +309,23 @@ export const handleBikeEvent = async (
       )
 
       if (response.data != null) {
-        const from = await getSenderName(chatId, msg)
+        const from = await getSenderName(chatID, msg)
         const formattedEvent = event.charAt(0).toUpperCase() + event.slice(1)
         const successMsg =
           event === 'inspection' || event === 'repair' ?
             `Last ${formattedEvent} for Bike ${bike.bike_number} successfully updated to ${newValue} by ${from}.`
           : `Option ${formattedEvent} for bike ${bike.bike_number} successfully updated to ${newValue} by ${from}.`
 
-        await replyAndDelete(chatId, successMsg, msg.message_id, true)
+        await replyAndDelete(chatID, successMsg, msg.message_id, true)
       } else {
         await replyAndDelete(
-          chatId,
+          chatID,
           `There was an error while trying to update Bike ${bike.bike_number}.`,
           msg.message_id,
         )
       }
     }
   } catch (err) {
-    logger.error({ err, event, chatId }, 'Unhandled error in handleBikeEvent')
+    logger.error({ err, event, chatID }, 'Unhandled error in handleBikeEvent')
   }
 }

@@ -47,17 +47,17 @@ export interface BikeResponse {
 
 export interface DocumentDataResponse {
   id: string
-  collectionId: string
-  parentDocumentId: string
+  collectionID: string
+  parentDocumentID: string
   title: string
   fullWidth: boolean
   emoji: string
   text: string
-  urlId: string
+  urlID: string
   collaborators: Record<string, unknown>[]
   pinned: boolean
   template: boolean
-  templateId: string
+  templateID: string
   revision: number
   createdAt: string
   createdBy: Record<string, unknown>[]
@@ -95,8 +95,8 @@ export interface DocumentUpdateResponse {
 
 export interface LiveLocation {
   bikeNumber: string
-  msgIds: { admin: number; community: number | null }
-  intervalId: number
+  msgIDs: { admin: number; community: number | null }
+  intervalID: number
   lat: number
   lng: number
   time: DateTime
