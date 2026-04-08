@@ -1,7 +1,15 @@
-import dotenv from 'dotenv'
-import moment from 'moment-timezone'
+import { configDotenv } from 'dotenv'
+import { DateTime, Settings } from 'luxon'
 import TelegramBot from 'node-telegram-bot-api'
+import { getBikeOrUndefined } from './api/eselApi.js'
+import { fetchWikiDocumentList } from './api/wikiApi.js'
 import { StateHandler } from './state.js'
+import { handleAPIEvent, handleBikeEvent } from './telegram/handlers.js'
+import {
+  replyAndDelete,
+  sendLiveLocation,
+  sendMessage,
+} from './telegram/helpers.js'
 import {
   BikeResponse,
   DocumentDataResponse,
@@ -9,19 +17,11 @@ import {
   LiveLocation,
   State,
 } from './types.js'
-import {
-  fetchWikiDocumentList,
-  getBikeOrUndefined,
-  handleAPIEvent,
-  handleBikeEvent,
-  sendLiveLocation,
-  sendMessage,
-} from './utils.js'
 
-moment.tz.setDefault('Europe/Berlin')
-moment.locale('de-DE')
+Settings.defaultZone = 'Europe/Berlin'
+Settings.defaultLocale = 'de-DE'
 
-dotenv.config()
+configDotenv({ quiet: true })
 
 export const bot: TelegramBot = new TelegramBot(process.env.BOT_TOKEN ?? '', {
   polling: true,
@@ -140,8 +140,8 @@ bot.onText(/\/ping *.*/, async (msg) => {
       const currLoc: LiveLocation = currState.liveLocation
       await sendMessage(
         process.env.CHAT_ID ?? '',
-        `The last location of this Live Location was at (${currLoc.lat}, ${currLoc.lng}) at ${currLoc.time.format('dd-MM-yyyy HH:mm')}.`,
-        { reply_to_message_id: currLoc.locationMsgId },
+        `The last location of this Live Location was at (${currLoc.lat}, ${currLoc.lng}) at ${currLoc.time.toFormat('dd-MM-yyyy HH:mm')}.`,
+        { reply_to_message_id: currLoc.msgIds.admin },
       )
     }
   }
@@ -168,46 +168,18 @@ bot.on('channel_post', async (msg) => {
       case /\/repaired( *$| (?!\d\d\d\d( *$| .*$)$))|\/inspected( *$| (?!\d\d\d\d( *$| .*$)))|\/get_code( *$| (?!\d\d\d\d( *$| .*$)))/.test(
         msg.text,
       ):
-        {
-          const sentmsg: TelegramBot.Message | null = (
-            await sendMessage(
-              process.env.CHANNEL_ID ?? '',
-              'You need to provide a bike ID.',
-            )
-          )[0]
-
-          await new Promise((resolve) => setTimeout(resolve, 3000))
-
-          if (sentmsg != null) {
-            await bot.deleteMessage(
-              process.env.CHANNEL_ID ?? '',
-              sentmsg.message_id,
-            )
-          }
-
-          await bot.deleteMessage(process.env.CHANNEL_ID ?? '', msg.message_id)
-        }
+        await replyAndDelete(
+          process.env.CHANNEL_ID ?? '',
+          'You need to provide a bike ID.',
+          msg.message_id,
+        )
         break
       case /\/change_code( .*$|$)/.test(msg.text):
-        {
-          const sentmsg: TelegramBot.Message | null = (
-            await sendMessage(
-              process.env.CHANNEL_ID ?? '',
-              'You need to provide a bike ID and a new lock code with at least 4 digits.',
-            )
-          )[0]
-
-          await new Promise((resolve) => setTimeout(resolve, 3000))
-
-          if (sentmsg != null) {
-            await bot.deleteMessage(
-              process.env.CHANNEL_ID ?? '',
-              sentmsg.message_id,
-            )
-          }
-
-          await bot.deleteMessage(process.env.CHANNEL_ID ?? '', msg.message_id)
-        }
+        await replyAndDelete(
+          process.env.CHANNEL_ID ?? '',
+          'You need to provide a bike ID and a new lock code with at least 4 digits.',
+          msg.message_id,
+        )
         break
 
       default:
@@ -232,19 +204,11 @@ bot.onText(
   /(\/repaired( *$| (?!\d\d\d\d( *$| .*$)))|\/inspected( *$| (?!\d\d\d\d( *$| .*$)))|\/follow_bike( *$| (?!\d\d\d\d *$))|\/get_code( *$| (?!\d\d\d\d( *$| .*$)))|\/subscribe( *$| (?!\d\d\d\d *$))|\/unsubscribe( *$| (?!\d\d\d\d *$))|\/rent( *$| (?!\d\d\d\d *$))|\/finish_rent( *$| (?!\d\d\d\d *$)))/,
   async (msg) => {
     if (msg.chat.id === Number(process.env.CHAT_ID)) {
-      const sentmsg: TelegramBot.Message | null = (
-        await sendMessage(
-          process.env.CHAT_ID ?? '',
-          'You need to provide a Bike ID.',
-        )
-      )[0]
-
-      await new Promise((resolve) => setTimeout(resolve, 3000))
-
-      if (sentmsg != null) {
-        await bot.deleteMessage(process.env.CHAT_ID ?? '', sentmsg.message_id)
-      }
-      await bot.deleteMessage(process.env.CHAT_ID ?? '', msg.message_id)
+      await replyAndDelete(
+        process.env.CHAT_ID ?? '',
+        'You need to provide a Bike ID.',
+        msg.message_id,
+      )
     }
   },
 )
@@ -253,20 +217,11 @@ bot.onText(
   /\/change_code( *$|(?! \d\d\d\d +\d{4,}( *$| .*$)))/,
   async (msg) => {
     if (msg.chat.id === Number(process.env.CHAT_ID)) {
-      const sentmsg: TelegramBot.Message | null = (
-        await sendMessage(
-          process.env.CHAT_ID ?? '',
-          'You need to provide a bike ID and a new lock code with at least 4 digits.',
-        )
-      )[0]
-
-      await new Promise((resolve) => setTimeout(resolve, 3000))
-
-      if (sentmsg != null) {
-        await bot.deleteMessage(process.env.CHAT_ID ?? '', sentmsg.message_id)
-      }
-
-      await bot.deleteMessage(process.env.CHAT_ID ?? '', msg.message_id)
+      await replyAndDelete(
+        process.env.CHAT_ID ?? '',
+        'You need to provide a bike ID and a new lock code with at least 4 digits.',
+        msg.message_id,
+      )
     }
   },
 )
@@ -291,9 +246,9 @@ bot.onText(/\/get_todos */, async (msg) => {
       process.env.WIKI_TOKEN ?? '',
     )
 
-    const toDoDocument = allDocs.data?.filter((d) =>
-      d.title.toLowerCase().includes('todos'),
-    )[0]
+    const toDoDocument = allDocs.data?.find((document) =>
+      document.title.toLowerCase().includes('todos'),
+    )
 
     if (toDoDocument !== undefined) {
       await sendMessage(
@@ -321,20 +276,11 @@ bot.onText(/\/subscribe +(\d\d\d\d)(?: *$| .*$)/, async (msg, match) => {
     const bike: BikeResponse | undefined = await getBikeOrUndefined(match[1])
 
     if (bike === undefined) {
-      const sentmsg: TelegramBot.Message | null = (
-        await sendMessage(
-          process.env.CHAT_ID ?? '',
-          `Bike with number ${match[1]} not found.`,
-        )
-      )[0]
-
-      await new Promise((resolve) => setTimeout(resolve, 3000))
-
-      if (sentmsg != null) {
-        await bot.deleteMessage(process.env.CHAT_ID ?? '', sentmsg.message_id)
-      }
-
-      await bot.deleteMessage(process.env.CHAT_ID ?? '', msg.message_id)
+      await replyAndDelete(
+        process.env.CHAT_ID ?? '',
+        `Bike with number ${match[1]} not found.`,
+        msg.message_id,
+      )
     } else {
       await stateHandler.addSubscription(
         Number(match[1]),
@@ -344,7 +290,7 @@ bot.onText(/\/subscribe +(\d\d\d\d)(?: *$| .*$)/, async (msg, match) => {
 
       await sendMessage(
         process.env.CHAT_ID ?? '',
-        `Bike mit der Nummer ${match[1]} der Liste der Subscriptions hinzugefügt. Schreibe \`/unsubscribe ${match[1]}\` zum Beenden. Aktuelle Position:\n(${moment(bike.trackers[0].last_reported).format('HH:mm:ss – DD.MM.YY (zz)')})`,
+        `Bike mit der Nummer ${match[1]} der Liste der Subscriptions hinzugefügt. Schreibe \`/unsubscribe ${match[1]}\` zum Beenden. Aktuelle Position:\n(${DateTime.fromISO(bike.trackers[0].last_reported).toFormat('HH:mm:ss – dd.MM.yy (z)')})`,
         { reply_to_message_id: msg.message_id, parse_mode: 'Markdown' },
       )
       await bot.sendLocation(
@@ -440,7 +386,7 @@ bot.on('callback_query', async (query) => {
               {
                 method: 'GET',
                 headers: {
-                  Authorization: 'Bearer ' + process.env.WIKI_TOKEN,
+                  Authorization: 'Bearer ' + (process.env.WIKI_TOKEN ?? ''),
                 },
               },
             )
@@ -484,7 +430,7 @@ bot.on('callback_query', async (query) => {
         currState.liveLocation?.msgIds.admin ?? 0,
         currState.liveLocation?.lat ?? 0,
         currState.liveLocation?.lng ?? 0,
-        currState.liveLocation?.time ?? moment(),
+        currState.liveLocation?.time ?? DateTime.now(),
         currState.liveLocation?.intervalId ?? null,
         communityMsg.message_id,
       )
@@ -511,7 +457,7 @@ bot.on('callback_query', async (query) => {
       currState.liveLocation?.msgIds.admin ?? 0,
       currState.liveLocation?.lat ?? 0,
       currState.liveLocation?.lng ?? 0,
-      currState.liveLocation?.time ?? moment(),
+      currState.liveLocation?.time ?? DateTime.now(),
       currState.liveLocation?.intervalId ?? null,
       undefined,
     )

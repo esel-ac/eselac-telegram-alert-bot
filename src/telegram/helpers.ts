@@ -1,0 +1,163 @@
+import { DateTime, Settings } from 'luxon'
+import TelegramBot from 'node-telegram-bot-api'
+import { fetchBikes } from '../api/eselApi.js'
+import { bot } from '../commands.js'
+import { StateHandler } from '../state.js'
+import { BikeResponse, State } from '../types.js'
+
+Settings.defaultZone = 'Europe/Berlin'
+Settings.defaultLocale = 'de-DE'
+
+const stateHandler = new StateHandler()
+
+export const sendMessage = async (
+  id: TelegramBot.ChatId,
+  msg: string,
+  args: Record<string, unknown> = {},
+): Promise<(TelegramBot.Message | null)[]> => {
+  const splitMessage: string[] = msg.split('\n').map((l) => `${l}\n`)
+  const messages: string[] = []
+
+  if (msg.length > 4095) {
+    let message = ''
+    for (const line of splitMessage) {
+      if (msg.includes('```')) {
+        if (message.length + 3 + line.length > 4095) {
+          messages.push(message + '```')
+          message = '```markdown\n' + line
+        } else {
+          message += line
+        }
+      } else {
+        if (message.length + line.length > 4095) {
+          messages.push(message)
+          message = line
+        } else {
+          message += line
+        }
+      }
+    }
+    messages.push(message)
+  } else {
+    messages.push(msg)
+  }
+
+  try {
+    let first: TelegramBot.Message | null = null
+    for (const message of messages) {
+      if (messages.indexOf(message) === 0) {
+        first = await bot.sendMessage(id, message, args)
+      } else {
+        await bot.sendMessage(id, message, args)
+      }
+    }
+    return [first]
+  } catch (e) {
+    console.error('Error while sending message', e)
+    return [null]
+  }
+}
+
+export const sendLiveLocation = async (
+  bikenr: number,
+  start = false,
+  interval?: number,
+  args?: Record<string, unknown>,
+): Promise<void> => {
+  const bikes: BikeResponse[] = await fetchBikes(
+    process.env.ENDPOINT ?? '',
+    process.env.ESEL_TOKEN ?? '',
+  )
+  const bike: BikeResponse | undefined = bikes.find(
+    (bike) => Number(bike.bike_number) === bikenr,
+  )
+  const currState: State = await stateHandler.getState()
+
+  const tracker = bike?.trackers[0]
+
+  if (tracker == undefined) return
+
+  if (start && interval !== undefined) {
+    const msg = await bot.sendLocation(
+      process.env.CHAT_ID ?? 0,
+      tracker.lat,
+      tracker.lng,
+      { live_period: parseInt('0x7FFFFFFF', 16), ...args },
+    )
+    await stateHandler.updateLiveLocation(
+      String(bikenr),
+      msg.message_id,
+      tracker.lat,
+      tracker.lng,
+      DateTime.fromISO(tracker.last_reported),
+      interval,
+      undefined,
+    )
+  } else {
+    if (
+      currState.liveLocation != null &&
+      (tracker.lat !== currState.liveLocation.lat ||
+        tracker.lng !== currState.liveLocation.lng)
+    ) {
+      await bot.editMessageLiveLocation(tracker.lat, tracker.lng, {
+        chat_id: process.env.CHAT_ID,
+        message_id: currState.liveLocation.msgIds.admin,
+      })
+      await stateHandler.updateLiveLocation(
+        String(bikenr),
+        currState.liveLocation.msgIds.admin,
+        tracker.lat,
+        tracker.lng,
+        DateTime.fromISO(tracker.last_reported),
+        interval,
+        currState.liveLocation.msgIds.community ?? undefined,
+      )
+
+      if (currState.liveLocation.msgIds.community != null) {
+        await bot.editMessageLiveLocation(tracker.lat, tracker.lng, {
+          chat_id: process.env.COMMUNITY_HUNT_CHAT_ID,
+          message_id: currState.liveLocation.msgIds.community,
+        })
+      }
+    }
+  }
+}
+
+export const replyAndDelete = async (
+  chatId: TelegramBot.ChatId,
+  text: string,
+  msgIdToAck?: number,
+  forwardOnSuccess = false,
+): Promise<void> => {
+  const sentMsgs = await sendMessage(chatId, text)
+  const sentMsg = sentMsgs[0]
+
+  await new Promise((resolve) => setTimeout(resolve, 3000))
+
+  if (msgIdToAck != null) {
+    try {
+      await bot.deleteMessage(chatId, msgIdToAck)
+    } catch {
+      // noop
+    }
+  }
+
+  if (sentMsg != null) {
+    try {
+      await bot.deleteMessage(chatId, sentMsg.message_id)
+    } catch {
+      // noop
+    }
+
+    if (forwardOnSuccess) {
+      try {
+        const chat = await bot.getChat(chatId)
+        if (chat.type !== 'channel' && sentMsg.text) {
+          await sendMessage(process.env.CHANNEL_ID ?? '', sentMsg.text)
+        }
+      } catch (e) {
+        console.error('Failed to forward message:', e)
+      }
+    }
+  }
+}

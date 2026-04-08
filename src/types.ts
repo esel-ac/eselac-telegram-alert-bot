@@ -1,3 +1,5 @@
+import { DateTime } from 'luxon'
+
 interface TrackerTypeResponse {
   name: string
   battery_voltage_warning?: number
@@ -94,11 +96,10 @@ export interface DocumentUpdateResponse {
 export interface LiveLocation {
   bikeNumber: string
   msgIds: { admin: number; community: number | null }
-  locationMsgId: number
   intervalId: number
   lat: number
   lng: number
-  time: moment.Moment
+  time: DateTime
 }
 
 export interface BikeSubscription {

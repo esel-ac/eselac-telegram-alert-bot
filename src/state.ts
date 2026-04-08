@@ -1,5 +1,6 @@
 import * as fsSync from 'fs'
 import * as fs from 'fs/promises'
+import { DateTime } from 'luxon'
 import { BikeSubscription, LiveLocation, State } from './types.js'
 
 export class StateHandler {
@@ -15,8 +16,12 @@ export class StateHandler {
     }
   }
 
+  private saveState = async (state: State): Promise<void> => {
+    await fs.writeFile(this.path, JSON.stringify(state))
+  }
+
   private createFile = async (): Promise<void> => {
-    await fs.writeFile(this.path, JSON.stringify(this.initialData as unknown))
+    await this.saveState(this.initialData)
   }
 
   private changeSubscriptions = async (
@@ -33,14 +38,10 @@ export class StateHandler {
           return false
         } else {
           if (lat != null && lng != null) {
-            await fs.writeFile(
-              this.path,
-              JSON.stringify({
-                liveLocation: currState.liveLocation,
-                subscriptions: currState.subscriptions.concat({ id, lat, lng }),
-                rents: currState.rents,
-              }),
-            )
+            await this.saveState({
+              ...currState,
+              subscriptions: currState.subscriptions.concat({ id, lat, lng }),
+            })
           }
           return true
         }
@@ -49,14 +50,10 @@ export class StateHandler {
         if (currState.subscriptions.find((s) => s.id === id) === undefined) {
           return false
         } else {
-          await fs.writeFile(
-            this.path,
-            JSON.stringify({
-              liveLocation: currState.liveLocation,
-              subscriptions: currState.subscriptions.filter((s) => s.id !== id),
-              rents: currState.rents,
-            }),
-          )
+          await this.saveState({
+            ...currState,
+            subscriptions: currState.subscriptions.filter((s) => s.id !== id),
+          })
           return true
         }
     }
@@ -71,34 +68,26 @@ export class StateHandler {
 
     switch (type) {
       case 'add':
-        await fs.writeFile(
-          this.path,
-          JSON.stringify({
-            liveLocation: currState.liveLocation,
-            subscriptions: currState.subscriptions,
-            rents: currState.rents.concat({
-              bikeNumber,
-              finishUrl: finishUrl ?? '',
-            }),
+        await this.saveState({
+          ...currState,
+          rents: currState.rents.concat({
+            bikeNumber,
+            finishUrl: finishUrl ?? '',
           }),
-        )
+        })
         break
       case 'remove':
-        await fs.writeFile(
-          this.path,
-          JSON.stringify({
-            liveLocation: currState.liveLocation,
-            subscriptions: currState.subscriptions,
-            rents: currState.rents.filter((r) => r.bikeNumber !== bikeNumber),
-          }),
-        )
+        await this.saveState({
+          ...currState,
+          rents: currState.rents.filter((r) => r.bikeNumber !== bikeNumber),
+        })
     }
   }
 
   public getState = async (): Promise<State> => {
     try {
       fsSync.statSync(this.path)
-    } catch (e) {
+    } catch {
       await this.createFile()
       return this.initialData
     }
@@ -107,20 +96,25 @@ export class StateHandler {
       (await fs.readFile(this.path)).toString(),
     ) as State
 
+    if (
+      state.liveLocation != null &&
+      typeof state.liveLocation.time === 'string'
+    ) {
+      state.liveLocation.time = DateTime.fromISO(
+        state.liveLocation.time as string,
+      )
+    }
+
     return state
   }
 
   public stopLiveLocation = async (): Promise<void> => {
     const currState: State = await this.getState()
 
-    await fs.writeFile(
-      this.path,
-      JSON.stringify({
-        liveLocation: null,
-        subscriptions: currState.subscriptions,
-        rents: currState.rents,
-      }),
-    )
+    await this.saveState({
+      ...currState,
+      liveLocation: null,
+    })
   }
 
   public addSubscription = async (
@@ -181,14 +175,10 @@ export class StateHandler {
         { id, lat, lng },
       ]
 
-      await fs.writeFile(
-        this.path,
-        JSON.stringify({
-          liveLocation: currState.liveLocation,
-          subscriptions: newSubs,
-          rents: currState.rents,
-        }),
-      )
+      await this.saveState({
+        ...currState,
+        subscriptions: newSubs,
+      })
     }
   }
 
@@ -203,44 +193,24 @@ export class StateHandler {
     msgId: number,
     lat: number,
     lng: number,
-    time: moment.Moment,
+    time: DateTime,
     intervalId: number | null = null,
     communityMsgId?: number,
   ): Promise<void> => {
     const currState: State = await this.getState()
+    const targetIntervalId =
+      intervalId ?? currState.liveLocation?.intervalId ?? 0
 
-    if (intervalId != null) {
-      await fs.writeFile(
-        this.path,
-        JSON.stringify({
-          liveLocation: {
-            bikeNumber,
-            msgIds: { admin: msgId, community: communityMsgId ?? null },
-            lat,
-            lng,
-            time,
-            intervalId,
-          },
-          subscriptions: currState.subscriptions,
-          rents: currState.rents,
-        }),
-      )
-    } else {
-      await fs.writeFile(
-        this.path,
-        JSON.stringify({
-          liveLocation: {
-            bikeNumber,
-            msgIds: { admin: msgId, community: communityMsgId ?? null },
-            lat,
-            lng,
-            time,
-            intervalId: currState.liveLocation?.intervalId,
-          },
-          subscriptions: currState.subscriptions,
-          rents: currState.rents,
-        }),
-      )
-    }
+    await this.saveState({
+      ...currState,
+      liveLocation: {
+        bikeNumber,
+        msgIds: { admin: msgId, community: communityMsgId ?? null },
+        lat,
+        lng,
+        time,
+        intervalId: targetIntervalId,
+      },
+    })
   }
 }
