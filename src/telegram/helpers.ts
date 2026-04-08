@@ -104,7 +104,7 @@ export const sendLiveLocation = async (
 
   if (start && interval !== undefined) {
     const msg = await bot.sendLocation(
-      process.env.CHAT_ID ?? 0,
+      process.env.ADMIN_CHAT_ID ?? 0,
       tracker.lat,
       tracker.lng,
       { live_period: parseInt('0x7FFFFFFF', 16), ...args },
@@ -118,7 +118,7 @@ export const sendLiveLocation = async (
       interval,
       undefined,
     )
-    await bot.pinChatMessage(process.env.CHAT_ID ?? 0, msg.message_id, {
+    await bot.pinChatMessage(process.env.ADMIN_CHAT_ID ?? 0, msg.message_id, {
       disable_notification: true,
     })
   } else {
@@ -128,7 +128,7 @@ export const sendLiveLocation = async (
         tracker.lng !== currState.liveLocation.lng)
     ) {
       await bot.editMessageLiveLocation(tracker.lat, tracker.lng, {
-        chat_id: process.env.CHAT_ID,
+        chat_id: process.env.ADMIN_CHAT_ID,
         message_id: currState.liveLocation.msgIDs.admin,
         reply_markup: liveLocationReplyMarkup,
       })
@@ -185,7 +185,10 @@ export const replyAndDelete = async (
       try {
         const chat = await bot.getChat(chatID)
         if (chat.type !== 'channel' && sentMsg.text) {
-          await sendMessage(process.env.CHANNEL_ID ?? '', sentMsg.text)
+          await sendMessage(
+            process.env.ADMIN_ANNOUNCEMENTS_CHANNEL_ID ?? '',
+            sentMsg.text,
+          )
         }
       } catch (err) {
         logger.error({ err }, 'Failed to forward message')

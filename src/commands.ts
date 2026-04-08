@@ -30,12 +30,12 @@ export const bot: TelegramBot = new TelegramBot(process.env.BOT_TOKEN ?? '', {
 const stateHandler: StateHandler = new StateHandler()
 
 bot.onText(/\/follow_bike(.*)/, async (msg, match) => {
-  if (msg.chat.id === Number(process.env.CHAT_ID ?? '')) {
+  if (msg.chat.id === Number(process.env.ADMIN_CHAT_ID ?? '')) {
     const currState: State = await stateHandler.getState()
 
     if (currState.liveLocation != null) {
       await sendMessage(
-        process.env.CHAT_ID ?? '',
+        process.env.ADMIN_CHAT_ID ?? '',
         'There is already one Live Location Tracking running. Telegram only allows one specific Live Location per user.',
       )
       return
@@ -44,7 +44,7 @@ bot.onText(/\/follow_bike(.*)/, async (msg, match) => {
     const bikeIDMatch = match?.[1]?.trim().match(/^\d{4}/)
     if (!bikeIDMatch) {
       await replyAndDelete(
-        process.env.CHAT_ID ?? '',
+        process.env.ADMIN_CHAT_ID ?? '',
         'You need to provide a Bike ID.',
         msg.message_id,
       )
@@ -56,12 +56,12 @@ bot.onText(/\/follow_bike(.*)/, async (msg, match) => {
 
     if (bike === undefined) {
       await sendMessage(
-        process.env.CHAT_ID ?? '',
+        process.env.ADMIN_CHAT_ID ?? '',
         `Bike with number ${bikeID} not found.`,
       )
     } else {
       await sendMessage(
-        process.env.CHAT_ID ?? '',
+        process.env.ADMIN_CHAT_ID ?? '',
         `Sending of live locations for bike ${bikeID} started. Send /stop to stop.`,
       )
 
@@ -93,21 +93,21 @@ bot.onText(/\/follow_bike(.*)/, async (msg, match) => {
 })
 
 bot.onText(/\/stop(.*)/, async (msg) => {
-  if (msg.chat.id === Number(process.env.CHAT_ID)) {
+  if (msg.chat.id === Number(process.env.ADMIN_CHAT_ID)) {
     const currState: State = await stateHandler.getState()
 
     if (currState.liveLocation == null) {
       await sendMessage(
-        process.env.CHAT_ID ?? '',
+        process.env.ADMIN_CHAT_ID ?? '',
         'There is no Live Location running.',
       )
     } else {
       await bot.stopMessageLiveLocation({
-        chat_id: process.env.CHAT_ID,
+        chat_id: process.env.ADMIN_CHAT_ID,
         message_id: currState.liveLocation.msgIDs.admin,
       })
 
-      await bot.unpinChatMessage(process.env.CHAT_ID ?? '', {
+      await bot.unpinChatMessage(process.env.ADMIN_CHAT_ID ?? '', {
         message_id: currState.liveLocation.msgIDs.admin,
       })
 
@@ -129,23 +129,30 @@ bot.onText(/\/stop(.*)/, async (msg) => {
 
       await stateHandler.stopLiveLocation()
 
-      await sendMessage(process.env.CHAT_ID ?? '', 'Live Location stopped.')
+      await sendMessage(
+        process.env.ADMIN_CHAT_ID ?? '',
+        'Live Location stopped.',
+      )
     }
   }
 })
 
 bot.onText(/\/ping(.*)/, async (msg) => {
-  if (msg.chat.id === Number(process.env.CHAT_ID)) {
+  if (msg.chat.id === Number(process.env.ADMIN_CHAT_ID)) {
     const currState: State = await stateHandler.getState()
 
-    await sendMessage(process.env.CHAT_ID ?? '', 'I am active in this chat.', {
-      reply_to_message_id: msg.message_id,
-    })
+    await sendMessage(
+      process.env.ADMIN_CHAT_ID ?? '',
+      'I am active in this chat.',
+      {
+        reply_to_message_id: msg.message_id,
+      },
+    )
 
     if (currState.liveLocation != null) {
       const currLoc: LiveLocation = currState.liveLocation
       await sendMessage(
-        process.env.CHAT_ID ?? '',
+        process.env.ADMIN_CHAT_ID ?? '',
         `The last location of this Live Location was at (${currLoc.lat}, ${currLoc.lng}) at ${currLoc.time.toFormat('dd-MM-yyyy HH:mm')}.`,
         { reply_to_message_id: currLoc.msgIDs.admin },
       )
@@ -155,7 +162,7 @@ bot.onText(/\/ping(.*)/, async (msg) => {
 
 bot.on('channel_post', async (msg) => {
   if (
-    msg.chat.id === Number(process.env.CHANNEL_ID) &&
+    msg.chat.id === Number(process.env.ADMIN_ANNOUNCEMENTS_CHANNEL_ID) &&
     msg.text !== undefined
   ) {
     const args = msg.text.trim().split(/\s+/)
@@ -168,13 +175,13 @@ bot.on('channel_post', async (msg) => {
       if (!bikeID) {
         if (command === '/change_code') {
           await replyAndDelete(
-            process.env.CHANNEL_ID ?? '',
+            process.env.ADMIN_ANNOUNCEMENTS_CHANNEL_ID ?? '',
             'You need to provide a bike ID and a new lock code with at least 4 digits.',
             msg.message_id,
           )
         } else {
           await replyAndDelete(
-            process.env.CHANNEL_ID ?? '',
+            process.env.ADMIN_ANNOUNCEMENTS_CHANNEL_ID ?? '',
             'You need to provide a bike ID.',
             msg.message_id,
           )
@@ -186,84 +193,100 @@ bot.on('channel_post', async (msg) => {
         const code = args[2]
         if (!/^\d{4,}$/.exec(code)) {
           await replyAndDelete(
-            process.env.CHANNEL_ID ?? '',
+            process.env.ADMIN_ANNOUNCEMENTS_CHANNEL_ID ?? '',
             'You need to provide a bike ID and a new lock code with at least 4 digits.',
             msg.message_id,
           )
           return
         }
-        await handleAPIEvent('changeLockCode', process.env.CHANNEL_ID, msg)
+        await handleAPIEvent(
+          'changeLockCode',
+          process.env.ADMIN_ANNOUNCEMENTS_CHANNEL_ID,
+          msg,
+        )
       } else if (command === '/get_code') {
-        await handleAPIEvent('getLockCode', process.env.CHANNEL_ID, msg)
+        await handleAPIEvent(
+          'getLockCode',
+          process.env.ADMIN_ANNOUNCEMENTS_CHANNEL_ID,
+          msg,
+        )
       } else if (command === '/inspected') {
-        await handleBikeEvent('inspection', process.env.CHANNEL_ID, msg)
+        await handleBikeEvent(
+          'inspection',
+          process.env.ADMIN_ANNOUNCEMENTS_CHANNEL_ID,
+          msg,
+        )
       } else if (command === '/repaired') {
-        await handleBikeEvent('repair', process.env.CHANNEL_ID, msg)
+        await handleBikeEvent(
+          'repair',
+          process.env.ADMIN_ANNOUNCEMENTS_CHANNEL_ID,
+          msg,
+        )
       }
     }
   }
 })
 
 bot.onText(/\/repaired(.*)/, async (msg, match) => {
-  if (msg.chat.id === Number(process.env.CHAT_ID)) {
+  if (msg.chat.id === Number(process.env.ADMIN_CHAT_ID)) {
     if (!match?.[1]?.trim().match(/^\d{4}/)) {
       await replyAndDelete(
-        process.env.CHAT_ID ?? '',
+        process.env.ADMIN_CHAT_ID ?? '',
         'You need to provide a Bike ID.',
         msg.message_id,
       )
       return
     }
-    await handleBikeEvent('repair', process.env.CHAT_ID, msg)
+    await handleBikeEvent('repair', process.env.ADMIN_CHAT_ID, msg)
   }
 })
 
 bot.onText(/\/inspected(.*)/, async (msg, match) => {
-  if (msg.chat.id === Number(process.env.CHAT_ID)) {
+  if (msg.chat.id === Number(process.env.ADMIN_CHAT_ID)) {
     if (!match?.[1]?.trim().match(/^\d{4}/)) {
       await replyAndDelete(
-        process.env.CHAT_ID ?? '',
+        process.env.ADMIN_CHAT_ID ?? '',
         'You need to provide a Bike ID.',
         msg.message_id,
       )
       return
     }
-    await handleBikeEvent('inspection', process.env.CHAT_ID, msg)
+    await handleBikeEvent('inspection', process.env.ADMIN_CHAT_ID, msg)
   }
 })
 
 bot.onText(/\/change_code(.*)/, async (msg, match) => {
-  if (msg.chat.id === Number(process.env.CHAT_ID)) {
+  if (msg.chat.id === Number(process.env.ADMIN_CHAT_ID)) {
     const args = match?.[1]?.trim().split(/\s+/)
     if (!args?.[0]?.match(/^\d{4}/) || !/^\d{4,}$/.exec(args[1])) {
       await replyAndDelete(
-        process.env.CHAT_ID ?? '',
+        process.env.ADMIN_CHAT_ID ?? '',
         'You need to provide a bike ID and a new lock code with at least 4 digits.',
         msg.message_id,
       )
       return
     }
-    await handleAPIEvent('changeLockCode', process.env.CHAT_ID, msg)
+    await handleAPIEvent('changeLockCode', process.env.ADMIN_CHAT_ID, msg)
   }
 })
 
 bot.onText(/\/get_code(.*)/, async (msg, match) => {
-  if (msg.chat.id === Number(process.env.CHAT_ID)) {
+  if (msg.chat.id === Number(process.env.ADMIN_CHAT_ID)) {
     if (!match?.[1]?.trim().match(/^\d{4}/)) {
       await replyAndDelete(
-        process.env.CHAT_ID ?? '',
+        process.env.ADMIN_CHAT_ID ?? '',
         'You need to provide a Bike ID.',
         msg.message_id,
       )
       return
     }
-    await handleAPIEvent('getLockCode', process.env.CHAT_ID, msg)
+    await handleAPIEvent('getLockCode', process.env.ADMIN_CHAT_ID, msg)
   }
 })
 
 bot.onText(/\/get_todos(.*)/, async (msg) => {
   // only in Chat, not Channel
-  if (msg.chat.id === Number(process.env.CHAT_ID)) {
+  if (msg.chat.id === Number(process.env.ADMIN_CHAT_ID)) {
     const allDocs: DocumentListResponse = await fetchWikiDocumentList(
       'wiki.esel.ac',
       process.env.WIKI_TOKEN ?? '',
@@ -275,7 +298,7 @@ bot.onText(/\/get_todos(.*)/, async (msg) => {
 
     if (toDoDocument !== undefined) {
       await sendMessage(
-        process.env.CHAT_ID ?? '',
+        process.env.ADMIN_CHAT_ID ?? '',
         '```markdown\n' +
           toDoDocument.text.replace(/\[(.+)\]\(.*?\)/g, '$1') +
           '```',
@@ -286,12 +309,12 @@ bot.onText(/\/get_todos(.*)/, async (msg) => {
 })
 
 bot.onText(/\/subscribe(.*)/, async (msg, match) => {
-  if (msg.chat.id === Number(process.env.CHAT_ID)) {
+  if (msg.chat.id === Number(process.env.ADMIN_CHAT_ID)) {
     const bikeIDMatch = match?.[1]?.trim().match(/^\d{4}/)
 
     if (!bikeIDMatch) {
       await replyAndDelete(
-        process.env.CHAT_ID ?? '',
+        process.env.ADMIN_CHAT_ID ?? '',
         'You need to provide a Bike ID.',
         msg.message_id,
       )
@@ -301,7 +324,7 @@ bot.onText(/\/subscribe(.*)/, async (msg, match) => {
 
     if (!(await stateHandler.addSubscription(Number(bikeID)))) {
       await sendMessage(
-        process.env.CHAT_ID ?? '',
+        process.env.ADMIN_CHAT_ID ?? '',
         `Das Bike mit der Nummer ${bikeID} ist bereits in der Liste der Subscriptions!`,
         { reply_to_message_id: msg.message_id },
       )
@@ -312,7 +335,7 @@ bot.onText(/\/subscribe(.*)/, async (msg, match) => {
 
     if (bike === undefined) {
       await replyAndDelete(
-        process.env.CHAT_ID ?? '',
+        process.env.ADMIN_CHAT_ID ?? '',
         `Bike with number ${bikeID} not found.`,
         msg.message_id,
       )
@@ -324,7 +347,7 @@ bot.onText(/\/subscribe(.*)/, async (msg, match) => {
       )
 
       await sendMessage(
-        process.env.CHAT_ID ?? '',
+        process.env.ADMIN_CHAT_ID ?? '',
         `Bike mit der Nummer ${bikeID} der Liste der Subscriptions hinzugefügt. Schreibe \`/unsubscribe ${bikeID}\` zum Beenden. Aktuelle Position:\n(${DateTime.fromISO(bike.trackers[0].last_reported).toFormat('HH:mm:ss – dd.MM.yy (z)')})`,
         { reply_to_message_id: msg.message_id, parse_mode: 'Markdown' },
       )
@@ -333,11 +356,11 @@ bot.onText(/\/subscribe(.*)/, async (msg, match) => {
 })
 
 bot.onText(/\/unsubscribe(.*)/, async (msg, match) => {
-  if (msg.chat.id === Number(process.env.CHAT_ID)) {
+  if (msg.chat.id === Number(process.env.ADMIN_CHAT_ID)) {
     const bikeIDMatch = match?.[1]?.trim().match(/^\d{4}/)
     if (!bikeIDMatch) {
       await replyAndDelete(
-        process.env.CHAT_ID ?? '',
+        process.env.ADMIN_CHAT_ID ?? '',
         'You need to provide a Bike ID.',
         msg.message_id,
       )
@@ -347,7 +370,7 @@ bot.onText(/\/unsubscribe(.*)/, async (msg, match) => {
 
     if (!(await stateHandler.removeSubscription(Number(bikeID)))) {
       await sendMessage(
-        process.env.CHAT_ID ?? '',
+        process.env.ADMIN_CHAT_ID ?? '',
         `Das Bike mit der Nummer ${bikeID} ist nicht in der Liste der Subscriptions!`,
         { reply_to_message_id: msg.message_id },
       )
@@ -355,7 +378,7 @@ bot.onText(/\/unsubscribe(.*)/, async (msg, match) => {
     }
 
     await sendMessage(
-      process.env.CHAT_ID ?? '',
+      process.env.ADMIN_CHAT_ID ?? '',
       `Bike mit der Nummer ${bikeID} aus der Liste der Subscriptions entfernt.`,
       { reply_to_message_id: msg.message_id },
     )
@@ -363,30 +386,30 @@ bot.onText(/\/unsubscribe(.*)/, async (msg, match) => {
 })
 
 bot.onText(/\/rent(.*)/, async (msg, match) => {
-  if (msg.chat.id === Number(process.env.CHAT_ID)) {
+  if (msg.chat.id === Number(process.env.ADMIN_CHAT_ID)) {
     if (!match?.[1]?.trim().match(/^\d{4}/)) {
       await replyAndDelete(
-        process.env.CHAT_ID ?? '',
+        process.env.ADMIN_CHAT_ID ?? '',
         'You need to provide a Bike ID.',
         msg.message_id,
       )
       return
     }
-    await handleAPIEvent('startRent', process.env.CHAT_ID, msg)
+    await handleAPIEvent('startRent', process.env.ADMIN_CHAT_ID, msg)
   }
 })
 
 bot.onText(/\/finish_rent(.*)/, async (msg, match) => {
-  if (msg.chat.id === Number(process.env.CHAT_ID)) {
+  if (msg.chat.id === Number(process.env.ADMIN_CHAT_ID)) {
     if (!match?.[1]?.trim().match(/^\d{4}/)) {
       await replyAndDelete(
-        process.env.CHAT_ID ?? '',
+        process.env.ADMIN_CHAT_ID ?? '',
         'You need to provide a Bike ID.',
         msg.message_id,
       )
       return
     }
-    await handleAPIEvent('finishRent', process.env.CHAT_ID, msg)
+    await handleAPIEvent('finishRent', process.env.ADMIN_CHAT_ID, msg)
   }
 })
 
@@ -407,7 +430,7 @@ bot.on('callback_query', async (query) => {
         },
         {
           message_id: currState.liveLocation?.msgIDs.admin,
-          chat_id: process.env.CHAT_ID,
+          chat_id: process.env.ADMIN_CHAT_ID,
         },
       )
       const bike: BikeResponse | undefined = await getBikeOrUndefined(
@@ -505,7 +528,7 @@ bot.on('callback_query', async (query) => {
       },
       {
         message_id: currState.liveLocation?.msgIDs.admin,
-        chat_id: process.env.CHAT_ID,
+        chat_id: process.env.ADMIN_CHAT_ID,
       },
     )
     await bot.stopMessageLiveLocation({

@@ -75,7 +75,7 @@ const doUpdate = async () => {
               bikeLocsLink = `\n${process.env.BETA_ENDPOINT ?? ''}/locations?filter=bikeNumber:${bikeID}`
             }
             await sendMessage(
-              process.env.CHAT_ID ?? '',
+              process.env.ADMIN_CHAT_ID ?? '',
               content + bikeLocsLink,
               {
                 parse_mode: 'HTML',
@@ -90,7 +90,10 @@ const doUpdate = async () => {
                   bike.trackers[0].lng,
                 ])[0] as [number, number]
 
-              await bot.sendLocation(process.env.CHAT_ID ?? '', ...location)
+              await bot.sendLocation(
+                process.env.ADMIN_CHAT_ID ?? '',
+                ...location,
+              )
             }
           }
         })
@@ -174,7 +177,7 @@ const doBikesCheck = async () => {
 
         if (
           lastInspectionTimeDiff >=
-          Number(process.env.BIKE_INSPECTION_THRESHOLD)
+          Number(process.env.BIKE_INSPECTION_THRESHOLD_DAYS)
         ) {
           bikeInspections.push({
             bike: bike.bike_number,
@@ -187,7 +190,7 @@ const doBikesCheck = async () => {
     if (bikeInspections.length > 0) {
       msg =
         'Die folgenden Esel wurden schon seit *' +
-        (process.env.BIKE_INSPECTION_THRESHOLD ?? '') +
+        (process.env.BIKE_INSPECTION_THRESHOLD_DAYS ?? '') +
         '* Tagen nicht mehr inspiziert:\n'
     }
 
@@ -196,7 +199,7 @@ const doBikesCheck = async () => {
     })
 
     if (bikeInspections.length > 0) {
-      await sendMessage(process.env.CHANNEL_ID ?? '', msg, {
+      await sendMessage(process.env.ADMIN_ANNOUNCEMENTS_CHANNEL_ID ?? '', msg, {
         parse_mode: 'Markdown',
       })
 
@@ -205,7 +208,7 @@ const doBikesCheck = async () => {
 
         if (bike !== undefined) {
           await bot.sendLocation(
-            process.env.CHANNEL_ID ?? '',
+            process.env.ADMIN_ANNOUNCEMENTS_CHANNEL_ID ?? '',
             bike.trackers[0].lat,
             bike.trackers[0].lng,
           )
@@ -241,7 +244,10 @@ const doAllTrackerOfflineCheck = async (): Promise<void> => {
           .map((user) => '@' + user.trim())
           .join(' ')
 
-        await sendMessage(process.env.CHAT_ID ?? '', users + ' Tracker down!')
+        await sendMessage(
+          process.env.ADMIN_CHAT_ID ?? '',
+          users + ' Tracker down!',
+        )
         mentionCooldown = DateTime.now()
       }
     }
@@ -277,7 +283,7 @@ const doTrackerDeadAndSubscriptionsCheck = async (): Promise<void> => {
           // 24h offline
           deadTrackerCooldown = DateTime.now()
           await sendMessage(
-            process.env.CHAT_ID ?? '',
+            process.env.ADMIN_CHAT_ID ?? '',
             `Das Bike mit der Nummer ${bike.bike_number} ist online, aber hat seit über einen Tag kein Tracker Update mehr gesendet!`,
           )
         }
@@ -308,11 +314,11 @@ const doTrackerDeadAndSubscriptionsCheck = async (): Promise<void> => {
           )
 
           await sendMessage(
-            process.env.CHAT_ID ?? '',
+            process.env.ADMIN_CHAT_ID ?? '',
             `Neue Position von Bike ${subscription.id}:\n(${DateTime.fromISO(bike.trackers[0].last_reported).toFormat('HH:mm:ss – dd.MM.yy (z)')})`,
           )
           await bot.sendLocation(
-            process.env.CHAT_ID ?? '',
+            process.env.ADMIN_CHAT_ID ?? '',
             bike.trackers[0].lat,
             bike.trackers[0].lng,
           )
