@@ -101,6 +101,10 @@ bot.onText(/\/stop *.*/, async (msg) => {
         message_id: currState.liveLocation.msgIDs.admin,
       })
 
+      await bot.unpinChatMessage(process.env.CHAT_ID ?? '', {
+        message_id: currState.liveLocation.msgIDs.admin,
+      })
+
       if (
         Number(process.env.COMMUNITY_HUNT) === 1 &&
         currState.liveLocation.msgIDs.community != null
@@ -109,15 +113,10 @@ bot.onText(/\/stop *.*/, async (msg) => {
           chat_id: process.env.COMMUNITY_HUNT_CHAT_ID,
           message_id: currState.liveLocation.msgIDs.community,
         })
-        await bot.editMessageReplyMarkup(
-          {
-            inline_keyboard: [],
-          },
-          {
-            message_id: currState.liveLocation.msgIDs.admin,
-            chat_id: process.env.CHAT_ID,
-          },
-        )
+
+        await bot.unpinChatMessage(process.env.COMMUNITY_HUNT_CHAT_ID ?? '', {
+          message_id: currState.liveLocation.msgIDs.community,
+        })
       }
 
       clearInterval(currState.liveLocation.intervalID)
@@ -472,6 +471,10 @@ bot.on('callback_query', async (query) => {
     )
     await bot.stopMessageLiveLocation({
       chat_id: process.env.COMMUNITY_HUNT_CHAT_ID,
+      message_id: currState.liveLocation?.msgIDs.community ?? undefined,
+    })
+
+    await bot.unpinChatMessage(process.env.COMMUNITY_HUNT_CHAT_ID ?? '', {
       message_id: currState.liveLocation?.msgIDs.community ?? undefined,
     })
 
