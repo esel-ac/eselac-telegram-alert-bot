@@ -34,7 +34,7 @@ export class StateHandler {
 
     switch (type) {
       case 'subscribe':
-        if (currState.subscriptions.find((s) => s.id === id) !== undefined) {
+        if (currState.subscriptions.some((sub) => sub.id === id)) {
           return false
         } else {
           if (lat != null && lng != null) {
@@ -47,12 +47,14 @@ export class StateHandler {
         }
 
       case 'unsubscribe':
-        if (currState.subscriptions.find((s) => s.id === id) === undefined) {
+        if (!currState.subscriptions.some((sub) => sub.id === id)) {
           return false
         } else {
           await this.saveState({
             ...currState,
-            subscriptions: currState.subscriptions.filter((s) => s.id !== id),
+            subscriptions: currState.subscriptions.filter(
+              (sub) => sub.id !== id,
+            ),
           })
           return true
         }
@@ -79,7 +81,9 @@ export class StateHandler {
       case 'remove':
         await this.saveState({
           ...currState,
-          rents: currState.rents.filter((r) => r.bikeNumber !== bikeNumber),
+          rents: currState.rents.filter(
+            (rent) => rent.bikeNumber !== bikeNumber,
+          ),
         })
     }
   }
@@ -147,16 +151,15 @@ export class StateHandler {
   public rentExists = async (bikeNumber: string): Promise<boolean> => {
     const currState: State = await this.getState()
 
-    return (
-      currState.rents.find((r) => r.bikeNumber === bikeNumber) !== undefined
-    )
+    return currState.rents.some((rent) => rent.bikeNumber === bikeNumber)
   }
 
   public getRentFinishUrl = async (bikeNumber: string): Promise<string> => {
     const currState: State = await this.getState()
 
     return (
-      currState.rents.find((r) => r.bikeNumber === bikeNumber)?.finishUrl ?? ''
+      currState.rents.find((rent) => rent.bikeNumber === bikeNumber)
+        ?.finishUrl ?? ''
     )
   }
 

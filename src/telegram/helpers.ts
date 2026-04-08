@@ -59,7 +59,7 @@ export const sendMessage = async (
 }
 
 export const sendLiveLocation = async (
-  bikenr: number,
+  bikeNumber: number,
   start = false,
   interval?: number,
   args?: Record<string, unknown>,
@@ -69,7 +69,7 @@ export const sendLiveLocation = async (
     process.env.ESEL_TOKEN ?? '',
   )
   const bike: BikeResponse | undefined = bikes.find(
-    (bike) => Number(bike.bike_number) === bikenr,
+    (bike) => Number(bike.bike_number) === bikeNumber,
   )
   const currState: State = await stateHandler.getState()
 
@@ -78,14 +78,14 @@ export const sendLiveLocation = async (
   if (tracker == undefined) return
 
   // We need this, otherwise the markup gets lost on edit
-  const adminMarkup: TelegramBot.InlineKeyboardMarkup =
+  const liveLocationReplyMarkup: TelegramBot.InlineKeyboardMarkup =
     currState.liveLocation?.msgIds.community != null ?
       {
         inline_keyboard: [
           [
             {
-              text: 'Start Community Hunt',
-              callback_data: 'start_hunt',
+              text: 'End Community Hunt',
+              callback_data: 'end_hunt',
             },
           ],
         ],
@@ -94,8 +94,8 @@ export const sendLiveLocation = async (
         inline_keyboard: [
           [
             {
-              text: 'End Community Hunt',
-              callback_data: 'end_hunt',
+              text: 'Start Community Hunt',
+              callback_data: 'start_hunt',
             },
           ],
         ],
@@ -109,7 +109,7 @@ export const sendLiveLocation = async (
       { live_period: parseInt('0x7FFFFFFF', 16), ...args },
     )
     await stateHandler.updateLiveLocation(
-      String(bikenr),
+      String(bikeNumber),
       msg.message_id,
       tracker.lat,
       tracker.lng,
@@ -126,10 +126,10 @@ export const sendLiveLocation = async (
       await bot.editMessageLiveLocation(tracker.lat, tracker.lng, {
         chat_id: process.env.CHAT_ID,
         message_id: currState.liveLocation.msgIds.admin,
-        reply_markup: adminMarkup,
+        reply_markup: liveLocationReplyMarkup,
       })
       await stateHandler.updateLiveLocation(
-        String(bikenr),
+        String(bikeNumber),
         currState.liveLocation.msgIds.admin,
         tracker.lat,
         tracker.lng,

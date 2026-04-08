@@ -367,7 +367,7 @@ bot.on('callback_query', async (query) => {
         )
 
         const relevantBikeDoc: DocumentDataResponse | undefined =
-          bikeDocs.data?.find((b) => b.title.includes(bike.bike_number))
+          bikeDocs.data?.find((doc) => doc.title.includes(bike.bike_number))
 
         const imageRegex =
           /\!\[frontend\]\(\/api\/attachments\.redirect\?id=(.{8}-.{4}-.{4}-.{4}-.{12})\s*.*\)/

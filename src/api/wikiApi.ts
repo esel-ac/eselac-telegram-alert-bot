@@ -88,7 +88,7 @@ export const updateWikiDocument = async (
 export const setOption = (
   option = 'inspection',
   text: string,
-  set: string,
+  valueToSet: string,
 ): string => {
   const cellTitle =
     option === 'inspection' ? 'Letzte Inspektion' : 'Letzte Reparatur'
@@ -100,7 +100,7 @@ export const setOption = (
       searchString.replaceAll('.', '\\.') +
       ' *\\|.*',
   )
-  return text.replace(regex, '| ' + cellTitle + ' | ' + set + ' |')
+  return text.replace(regex, '| ' + cellTitle + ' | ' + valueToSet + ' |')
 }
 
 export const getOption = (option = 'inspection', text: string): string => {
@@ -114,7 +114,7 @@ export const getOption = (option = 'inspection', text: string): string => {
   return (
     tableString
       .split('\n')
-      .find((e) => e.includes(searchString))
+      .find((line) => line.includes(searchString))
       ?.split('|')[2]
       .trim() ?? ''
   )
