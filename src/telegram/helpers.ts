@@ -77,6 +77,30 @@ export const sendLiveLocation = async (
 
   if (tracker == undefined) return
 
+  // We need this, otherwise the markup gets lost on edit
+  const adminMarkup: TelegramBot.InlineKeyboardMarkup =
+    currState.liveLocation?.msgIds.community != null ?
+      {
+        inline_keyboard: [
+          [
+            {
+              text: 'Start Community Hunt',
+              callback_data: 'start_hunt',
+            },
+          ],
+        ],
+      }
+    : {
+        inline_keyboard: [
+          [
+            {
+              text: 'End Community Hunt',
+              callback_data: 'end_hunt',
+            },
+          ],
+        ],
+      }
+
   if (start && interval !== undefined) {
     const msg = await bot.sendLocation(
       process.env.CHAT_ID ?? 0,
@@ -102,6 +126,7 @@ export const sendLiveLocation = async (
       await bot.editMessageLiveLocation(tracker.lat, tracker.lng, {
         chat_id: process.env.CHAT_ID,
         message_id: currState.liveLocation.msgIds.admin,
+        reply_markup: adminMarkup,
       })
       await stateHandler.updateLiveLocation(
         String(bikenr),
