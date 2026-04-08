@@ -118,6 +118,9 @@ export const sendLiveLocation = async (
       interval,
       undefined,
     )
+    await bot.pinChatMessage(process.env.CHAT_ID ?? 0, msg.message_id, {
+      disable_notification: true,
+    })
   } else {
     if (
       currState.liveLocation != null &&

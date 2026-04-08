@@ -451,6 +451,12 @@ bot.on('callback_query', async (query) => {
         currState.liveLocation?.intervalID ?? null,
         communityMsg.message_id,
       )
+
+      await bot.pinChatMessage(
+        process.env.COMMUNITY_HUNT_CHAT_ID ?? 0,
+        communityMsg.message_id,
+        { disable_notification: true },
+      )
     } catch (e) {
       logger.error({ err: e }, 'Error handling start_hunt callback query')
     }
