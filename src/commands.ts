@@ -24,6 +24,39 @@ Settings.defaultLocale = 'de-DE'
 
 configDotenv({ quiet: true })
 
+const requiredEnvVars = [
+  'BOT_TOKEN',
+  'ADMIN_CHAT_ID',
+  'ADMIN_ANNOUNCEMENTS_CHANNEL_ID',
+  'COMMUNITY_HUNT',
+  'COMMUNITY_HUNT_CHAT_ID',
+  'COMMUNITY_HUNT_THREAD_ID',
+  'WIKI_TOKEN',
+  'ENDPOINT',
+  'BETA_ENDPOINT',
+  'ESEL_TOKEN',
+  'BIKE_INSPECTION_THRESHOLD_DAYS',
+  'TRACKER_OFFLINE_THRESHOLD_MINUTES',
+  'USERS_TO_MENTION',
+  'INSPECTION_ALERT',
+  'POLLING_INTERVAL',
+]
+
+const missingVariables = []
+
+for (const envVar of requiredEnvVars) {
+  if (!process.env[envVar]) {
+    missingVariables.push(envVar)
+  }
+}
+
+if (missingVariables.length > 0) {
+  for (const variable of missingVariables) {
+    logger.fatal(`Missing required environment variable: ${variable}`)
+  }
+  process.exit(1)
+}
+
 export const bot: TelegramBot = new TelegramBot(process.env.BOT_TOKEN ?? '', {
   polling: true,
 })
