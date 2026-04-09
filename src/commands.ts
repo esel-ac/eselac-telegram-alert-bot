@@ -94,9 +94,28 @@ bot.onText(/\/follow_bike(.*)/, async (msg, match) => {
           `Bike with number ${bikeID} not found.`,
         )
       } else {
+        let macAdressString = ''
+        const advertisementKey = /.*advertisement_key = "([^"]+)".*/.exec(
+          bike.trackers[0].api_key,
+        )?.[1]
+
+        if (advertisementKey != undefined) {
+          const buffer = Buffer.from(advertisementKey, 'base64')
+          if (buffer.length > 0) {
+            buffer[0] |= 0xc0 // Sets the 2 most significant bits to 1
+          }
+          macAdressString =
+            buffer
+              .toString('hex')
+              .slice(0, 12)
+              .match(/.{2}/g)
+              ?.join(':')
+              .toUpperCase() ?? ''
+        }
         await sendMessage(
           process.env.ADMIN_CHAT_ID ?? '',
-          `Sending of live locations for bike ${bikeID} started. Send /stop to stop.`,
+          `Sending of live locations for bike ${bikeID} started\\. Send /stop to stop\\.${advertisementKey != undefined ? `\nTracker\\-MAC\\-Adresse: \`${macAdressString}\`` : ''}`,
+          { parse_mode: 'MarkdownV2' },
         )
 
         const interval = Number(
@@ -532,6 +551,25 @@ bot.on('callback_query', async (query) => {
         currState.liveLocation?.bikeNumber ?? '',
       )
 
+      let macAdressString = ''
+      const advertisementKey = /.*advertisement_key = "([^"]+)".*/.exec(
+        bike?.trackers[0].api_key ?? '',
+      )?.[1]
+
+      if (advertisementKey != undefined && advertisementKey !== '') {
+        const buffer = Buffer.from(advertisementKey, 'base64')
+        if (buffer.length > 0) {
+          buffer[0] |= 0xc0 // Sets the 2 most significant bits to 1
+        }
+        macAdressString =
+          buffer
+            .toString('hex')
+            .slice(0, 12)
+            .match(/.{2}/g)
+            ?.join(':')
+            .toUpperCase() ?? ''
+      }
+
       if (bike?.wiki_link != null) {
         const baseurl: string = bike.wiki_link.split('//')[1].split('/')[0]
         const bikeDocs: DocumentListResponse = await fetchWikiDocumentList(
@@ -571,10 +609,14 @@ bot.on('callback_query', async (query) => {
                 Buffer.from(buffer),
                 {
                   caption:
-                    'Hallo liebe Esel-Community! Eure Hilfe ist gefragt, denn eines unserer Räder wurde gestohlen! Wir würden uns freuen, wenn Ihr uns helfen könntet, das Rad wiederzubeschaffen!',
+                    'Hallo liebe Esel\\-Community\\! Eure Hilfe ist gefragt, denn eines unserer Räder wurde gestohlen\\! Wir würden uns freuen, wenn Ihr uns helfen könntet, das Rad wiederzubeschaffen\\!' +
+                    (advertisementKey != undefined ?
+                      `\nTracker\\-MAC\\-Adresse: \`${macAdressString}\``
+                    : ''),
                   message_thread_id: Number(
                     process.env.COMMUNITY_HUNT_THREAD_ID,
                   ),
+                  parse_mode: 'MarkdownV2',
                 },
               )
             }
@@ -583,8 +625,14 @@ bot.on('callback_query', async (query) => {
       } else {
         await bot.sendMessage(
           process.env.COMMUNITY_HUNT_CHAT_ID ?? '',
-          'Hallo liebe Esel-Community! Eure Hilfe ist gefragt, denn eines unserer Räder wurde gestohlen! Wir würden uns freuen, wenn Ihr uns helfen könntet, das Rad wiederzubeschaffen!',
-          { message_thread_id: Number(process.env.COMMUNITY_HUNT_THREAD_ID) },
+          'Hallo liebe Esel\\-Community\\! Eure Hilfe ist gefragt, denn eines unserer Räder wurde gestohlen\\! Wir würden uns freuen, wenn Ihr uns helfen könntet, das Rad wiederzubeschaffen\\!' +
+            (advertisementKey != undefined ?
+              `\nTracker\\-MAC\\-Adresse: \`${macAdressString}\``
+            : ''),
+          {
+            message_thread_id: Number(process.env.COMMUNITY_HUNT_THREAD_ID),
+            parse_mode: 'MarkdownV2',
+          },
         )
       }
 
