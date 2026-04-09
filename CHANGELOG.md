@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [1.12.0](https://gitlab.com/eselac/eselac-telegram-alert-bot/compare/v1.11.0...v1.12.0) (2026-04-09)
+
+
+### Features
+
+* add more logging ([af7986b](https://gitlab.com/eselac/eselac-telegram-alert-bot/commit/af7986b4e21c1789e0853e04af4c6929f3958abb))
+
+
+### Bug Fixes
+
+* apply command handling refactorizations also to other commands ([0cf2137](https://gitlab.com/eselac/eselac-telegram-alert-bot/commit/0cf2137ef8812593344a00e331a792c0edc7b4e7))
+* clarify env variables names ([4c05794](https://gitlab.com/eselac/eselac-telegram-alert-bot/commit/4c057946be1e0aa3c33e9c43718628fe084161bc))
+* don’t send theft warnings when theres an active livelocation of that bike ([ea2d80f](https://gitlab.com/eselac/eselac-telegram-alert-bot/commit/ea2d80f3d098f24bfde2761a0b2b938fdaed1816))
+
 ## [1.11.0](https://gitlab.com/eselac/eselac-telegram-alert-bot/compare/v1.10.0...v1.11.0) (2026-04-08)
 
 
