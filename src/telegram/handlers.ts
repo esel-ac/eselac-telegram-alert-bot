@@ -34,7 +34,7 @@ const getSenderName = async (
 
 export const handleAPIEvent = async (
   event: string,
-  chatID: string = process.env.CHAT_ID ?? '',
+  chatID: string = process.env.ADMIN_CHAT_ID ?? '',
   msg: TelegramBot.Message,
 ): Promise<void> => {
   try {
@@ -81,6 +81,10 @@ export const handleAPIEvent = async (
             `Unlock code for the lock of Bike ${bike.bike_number} successfully updated by ${from}.`,
             msg.message_id,
             true,
+          )
+          logger.info(
+            { bikeID: bike.bike_number, from },
+            'Lock code successfully changed',
           )
         } else {
           await replyAndDelete(
@@ -172,6 +176,10 @@ export const handleAPIEvent = async (
               `There was an error while trying to unlock bike ${bike.bike_number}.`,
             )
           }
+          logger.info(
+            { bikeID: bike.bike_number, from },
+            'Rent successfully started',
+          )
         } else {
           await replyAndDelete(
             chatID,
@@ -210,6 +218,10 @@ export const handleAPIEvent = async (
             `Rent for bike ${bike.bike_number} successfully finished.`,
             msg.message_id,
           )
+          logger.info(
+            { bikeID: bike.bike_number },
+            'Rent successfully finished',
+          )
         } else {
           await replyAndDelete(
             chatID,
@@ -227,7 +239,7 @@ export const handleAPIEvent = async (
 
 export const handleBikeEvent = async (
   event = 'inspection',
-  chatID: TelegramBot.ChatId = process.env.CHAT_ID ?? '',
+  chatID: TelegramBot.ChatId = process.env.ADMIN_CHAT_ID ?? '',
   msg: TelegramBot.Message,
 ): Promise<void> => {
   try {
@@ -317,6 +329,10 @@ export const handleBikeEvent = async (
           : `Option ${formattedEvent} for bike ${bike.bike_number} successfully updated to ${newValue} by ${from}.`
 
         await replyAndDelete(chatID, successMsg, msg.message_id, true)
+        logger.info(
+          { bikeID: bike.bike_number, event, from },
+          'Wiki option successfully updated',
+        )
       } else {
         await replyAndDelete(
           chatID,

@@ -375,3 +375,5 @@ setInterval(
   doTrackerDeadAndSubscriptionsCheck,
   Number(process.env.POLLING_INTERVAL) * 1000,
 )
+
+logger.info('Bot successfully started!')

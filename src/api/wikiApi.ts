@@ -10,27 +10,35 @@ export const fetchWikiDocument = async (
   token: string,
   shareID: string,
 ): Promise<DocumentResponse> => {
-  const response: Response = await fetch(
-    'https://' + baseurl + '/api/documents.info',
-    {
-      method: 'POST',
-      headers: {
-        Authorization: 'Bearer ' + token,
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
+  try {
+    const response: Response = await fetch(
+      'https://' + baseurl + '/api/documents.info',
+      {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer ' + token,
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({ shareID }),
       },
-      body: JSON.stringify({ shareID }),
-    },
-  )
-
-  if (response.ok && response.status === 200) {
-    return (await response.json()) as DocumentResponse
-  } else {
-    logger.error(
-      { statusText: response.statusText },
-      'Error while querying wiki document',
     )
-    throw new Error(response.statusText)
+
+    if (response.ok && response.status === 200) {
+      return (await response.json()) as DocumentResponse
+    } else {
+      logger.error(
+        { statusText: response.statusText },
+        'Error while querying wiki document',
+      )
+      throw new Error(response.statusText)
+    }
+  } catch (err) {
+    logger.error(
+      { err },
+      'Network or parsing error while querying wiki document',
+    )
+    throw err
   }
 }
 
@@ -38,27 +46,35 @@ export const fetchWikiDocumentList = async (
   baseurl: string,
   token: string,
 ): Promise<DocumentListResponse> => {
-  const response: Response = await fetch(
-    'https://' + baseurl + '/api/documents.list',
-    {
-      method: 'POST',
-      headers: {
-        Authorization: 'Bearer ' + token,
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
+  try {
+    const response: Response = await fetch(
+      'https://' + baseurl + '/api/documents.list',
+      {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer ' + token,
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({ limit: 100 }),
       },
-      body: JSON.stringify({ limit: 100 }),
-    },
-  )
-
-  if (response.ok && response.status === 200) {
-    return (await response.json()) as DocumentListResponse
-  } else {
-    logger.error(
-      { statusText: response.statusText },
-      'Error while fetching Wiki Document List',
     )
-    throw new Error(response.statusText)
+
+    if (response.ok && response.status === 200) {
+      return (await response.json()) as DocumentListResponse
+    } else {
+      logger.error(
+        { statusText: response.statusText },
+        'Error while fetching Wiki Document List',
+      )
+      throw new Error(response.statusText)
+    }
+  } catch (err) {
+    logger.error(
+      { err },
+      'Network or parsing error while fetching Wiki Document List',
+    )
+    throw err
   }
 }
 
@@ -68,27 +84,35 @@ export const updateWikiDocument = async (
   docID: string,
   replaceText: string,
 ): Promise<DocumentUpdateResponse> => {
-  const response: Response = await fetch(
-    'https://' + baseurl + '/api/documents.update',
-    {
-      method: 'POST',
-      headers: {
-        Authorization: 'Bearer ' + token,
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
+  try {
+    const response: Response = await fetch(
+      'https://' + baseurl + '/api/documents.update',
+      {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer ' + token,
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({ id: docID, text: replaceText }),
       },
-      body: JSON.stringify({ id: docID, text: replaceText }),
-    },
-  )
-
-  if (response.ok && response.status === 200) {
-    return (await response.json()) as DocumentUpdateResponse
-  } else {
-    logger.error(
-      { statusText: response.statusText },
-      'Error while updating Wiki Document',
     )
-    throw new Error(response.statusText)
+
+    if (response.ok && response.status === 200) {
+      return (await response.json()) as DocumentUpdateResponse
+    } else {
+      logger.error(
+        { statusText: response.statusText },
+        'Error while updating Wiki Document',
+      )
+      throw new Error(response.statusText)
+    }
+  } catch (err) {
+    logger.error(
+      { err },
+      'Network or parsing error while updating Wiki Document',
+    )
+    throw err
   }
 }
 

@@ -65,90 +65,94 @@ export const sendLiveLocation = async (
   interval?: number,
   args?: Record<string, unknown>,
 ): Promise<void> => {
-  const bikes: BikeResponse[] = await fetchBikes(
-    process.env.ENDPOINT ?? '',
-    process.env.ESEL_TOKEN ?? '',
-  )
-  const bike: BikeResponse | undefined = bikes.find(
-    (bike) => Number(bike.bike_number) === bikeNumber,
-  )
-  const currState: State = await stateHandler.getState()
-
-  const tracker = bike?.trackers[0]
-
-  if (tracker == undefined) return
-
-  // We need this, otherwise the markup gets lost on edit
-  const liveLocationReplyMarkup: TelegramBot.InlineKeyboardMarkup =
-    currState.liveLocation?.msgIDs.community != null ?
-      {
-        inline_keyboard: [
-          [
-            {
-              text: 'End Community Hunt',
-              callback_data: 'end_hunt',
-            },
-          ],
-        ],
-      }
-    : {
-        inline_keyboard: [
-          [
-            {
-              text: 'Start Community Hunt',
-              callback_data: 'start_hunt',
-            },
-          ],
-        ],
-      }
-
-  if (start && interval !== undefined) {
-    const msg = await bot.sendLocation(
-      process.env.ADMIN_CHAT_ID ?? 0,
-      tracker.lat,
-      tracker.lng,
-      { live_period: parseInt('0x7FFFFFFF', 16), ...args },
+  try {
+    const bikes: BikeResponse[] = await fetchBikes(
+      process.env.ENDPOINT ?? '',
+      process.env.ESEL_TOKEN ?? '',
     )
-    await stateHandler.updateLiveLocation(
-      String(bikeNumber),
-      msg.message_id,
-      tracker.lat,
-      tracker.lng,
-      DateTime.fromISO(tracker.last_reported),
-      interval,
-      undefined,
+    const bike: BikeResponse | undefined = bikes.find(
+      (bike) => Number(bike.bike_number) === bikeNumber,
     )
-    await bot.pinChatMessage(process.env.ADMIN_CHAT_ID ?? 0, msg.message_id, {
-      disable_notification: true,
-    })
-  } else {
-    if (
-      currState.liveLocation != null &&
-      (tracker.lat !== currState.liveLocation.lat ||
-        tracker.lng !== currState.liveLocation.lng)
-    ) {
-      await bot.editMessageLiveLocation(tracker.lat, tracker.lng, {
-        chat_id: process.env.ADMIN_CHAT_ID,
-        message_id: currState.liveLocation.msgIDs.admin,
-        reply_markup: liveLocationReplyMarkup,
-      })
+    const currState: State = await stateHandler.getState()
+
+    const tracker = bike?.trackers[0]
+
+    if (tracker == undefined) return
+
+    // We need this, otherwise the markup gets lost on edit
+    const liveLocationReplyMarkup: TelegramBot.InlineKeyboardMarkup =
+      currState.liveLocation?.msgIDs.community != null ?
+        {
+          inline_keyboard: [
+            [
+              {
+                text: 'End Community Hunt',
+                callback_data: 'end_hunt',
+              },
+            ],
+          ],
+        }
+      : {
+          inline_keyboard: [
+            [
+              {
+                text: 'Start Community Hunt',
+                callback_data: 'start_hunt',
+              },
+            ],
+          ],
+        }
+
+    if (start && interval !== undefined) {
+      const msg = await bot.sendLocation(
+        process.env.ADMIN_CHAT_ID ?? 0,
+        tracker.lat,
+        tracker.lng,
+        { live_period: parseInt('0x7FFFFFFF', 16), ...args },
+      )
       await stateHandler.updateLiveLocation(
         String(bikeNumber),
-        currState.liveLocation.msgIDs.admin,
+        msg.message_id,
         tracker.lat,
         tracker.lng,
         DateTime.fromISO(tracker.last_reported),
         interval,
-        currState.liveLocation.msgIDs.community ?? undefined,
+        undefined,
       )
-
-      if (currState.liveLocation.msgIDs.community != null) {
+      await bot.pinChatMessage(process.env.ADMIN_CHAT_ID ?? 0, msg.message_id, {
+        disable_notification: true,
+      })
+    } else {
+      if (
+        currState.liveLocation != null &&
+        (tracker.lat !== currState.liveLocation.lat ||
+          tracker.lng !== currState.liveLocation.lng)
+      ) {
         await bot.editMessageLiveLocation(tracker.lat, tracker.lng, {
-          chat_id: process.env.COMMUNITY_HUNT_CHAT_ID,
-          message_id: currState.liveLocation.msgIDs.community,
+          chat_id: process.env.ADMIN_CHAT_ID,
+          message_id: currState.liveLocation.msgIDs.admin,
+          reply_markup: liveLocationReplyMarkup,
         })
+        await stateHandler.updateLiveLocation(
+          String(bikeNumber),
+          currState.liveLocation.msgIDs.admin,
+          tracker.lat,
+          tracker.lng,
+          DateTime.fromISO(tracker.last_reported),
+          interval,
+          currState.liveLocation.msgIDs.community ?? undefined,
+        )
+
+        if (currState.liveLocation.msgIDs.community != null) {
+          await bot.editMessageLiveLocation(tracker.lat, tracker.lng, {
+            chat_id: process.env.COMMUNITY_HUNT_CHAT_ID,
+            message_id: currState.liveLocation.msgIDs.community,
+          })
+        }
       }
     }
+  } catch (err) {
+    logger.error({ err, bikeNumber }, 'Error while updating live location')
   }
 }
 
