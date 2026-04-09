@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [1.13.0](https://gitlab.com/eselac/eselac-telegram-alert-bot/compare/v1.12.0...v1.13.0) (2026-04-09)
+
+
+### Features
+
+* add envVariable validation before startup ([4a6a09c](https://gitlab.com/eselac/eselac-telegram-alert-bot/commit/4a6a09c566cd7ef54fedda035dcd0ff85bc9d889))
+
 ## [1.12.0](https://gitlab.com/eselac/eselac-telegram-alert-bot/compare/v1.11.0...v1.12.0) (2026-04-09)
 
 
