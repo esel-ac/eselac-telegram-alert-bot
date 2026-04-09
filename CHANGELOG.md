@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [1.14.0](https://gitlab.com/eselac/eselac-telegram-alert-bot/compare/v1.13.0...v1.14.0) (2026-04-09)
+
+
+### Features
+
+* add tracker MAC address to liveLocation message ([e4183b4](https://gitlab.com/eselac/eselac-telegram-alert-bot/commit/e4183b479793405b8c093728ed3743564d5bf981))
+
 ## [1.13.0](https://gitlab.com/eselac/eselac-telegram-alert-bot/compare/v1.12.0...v1.13.0) (2026-04-09)
 
 
