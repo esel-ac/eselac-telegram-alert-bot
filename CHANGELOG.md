@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [1.14.1](https://gitlab.com/eselac/eselac-telegram-alert-bot/compare/v1.14.0...v1.14.1) (2026-04-11)
+
+
+### Bug Fixes
+
+* add rate-limit to bikeCheck ([0b5309b](https://gitlab.com/eselac/eselac-telegram-alert-bot/commit/0b5309bca89a23cc64dce946d90eab14e339bdfd))
+* wrong request body in fetchWikiDocument ([0c51020](https://gitlab.com/eselac/eselac-telegram-alert-bot/commit/0c5102031b2db6c4b2f4d2c13c889a1279de44b5))
+
 ## [1.14.0](https://gitlab.com/eselac/eselac-telegram-alert-bot/compare/v1.13.0...v1.14.0) (2026-04-09)
 
 
