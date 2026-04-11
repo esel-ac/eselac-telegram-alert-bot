@@ -58,63 +58,55 @@ const doUpdate = async () => {
       )
       const currentState: State = await stateHandler.getState()
 
-      thresholdGeofenceItems
-        .map((item) => item.content)
-        .forEach(async (content) => {
-          const bikeID: string | undefined = (content?.match(/\d{4}/g) ?? [])[0]
-          if (
-            content != undefined &&
-            !(
-              content.includes('moved above') &&
-              currentState.liveLocation?.bikeNumber === bikeID
-            )
-          ) {
-            let bikeLocsLink = ''
+      for (const content of thresholdGeofenceItems.map(
+        (item) => item.content,
+      )) {
+        const bikeID: string | undefined = (content?.match(/\d{4}/g) ?? [])[0]
+        if (
+          content != undefined &&
+          !(
+            content.includes('moved above') &&
+            currentState.liveLocation?.bikeNumber === bikeID
+          )
+        ) {
+          let bikeLocsLink = ''
 
-            if (bikeID != null) {
-              bikeLocsLink = `\n${process.env.BETA_ENDPOINT ?? ''}/locations?filter=bikeNumber:${bikeID}`
-            }
-            await sendMessage(
-              process.env.ADMIN_CHAT_ID ?? '',
-              content + bikeLocsLink,
-              {
-                parse_mode: 'HTML',
-              },
-            )
-            if (bikeID !== undefined) {
-              // Look up the location of the bike and send a telegram location along with the message
-              const location: [number, number] = bikes
-                .filter((bike) => bike.bike_number === bikeID)
-                .map((bike) => [
-                  bike.trackers[0].lat,
-                  bike.trackers[0].lng,
-                ])[0] as [number, number]
-
-              await bot.sendLocation(
-                process.env.ADMIN_CHAT_ID ?? '',
-                ...location,
-              )
-            }
+          if (bikeID != null) {
+            bikeLocsLink = `\n${process.env.BETA_ENDPOINT ?? ''}/locations?filter=bikeNumber:${bikeID}`
           }
-        })
+          await sendMessage(
+            process.env.ADMIN_CHAT_ID ?? '',
+            content + bikeLocsLink,
+            {
+              parse_mode: 'HTML',
+            },
+          )
+          if (bikeID !== undefined) {
+            // Look up the location of the bike and send a telegram location along with the message
+            const location: [number, number] = bikes
+              .filter((bike) => bike.bike_number === bikeID)
+              .map((bike) => [
+                bike.trackers[0].lat,
+                bike.trackers[0].lng,
+              ])[0] as [number, number]
+
+            await bot.sendLocation(process.env.ADMIN_CHAT_ID ?? '', ...location)
+            await new Promise((resolve) => setTimeout(resolve, 2000))
+          }
+        }
+      }
     }
 
     if (autoFinishRentItems.length > 0) {
-      autoFinishRentItems
-        .map((item) => item.content)
-        .forEach(async (content) => {
-          if (content !== undefined) {
-            const bikeID: string | undefined = (content.match(/\d{4}/g) ??
-              [])[0]
+      for (const content of autoFinishRentItems.map((item) => item.content)) {
+        if (content !== undefined) {
+          const bikeID: string | undefined = (content.match(/\d{4}/g) ?? [])[0]
 
-            if (
-              bikeID !== undefined &&
-              (await stateHandler.rentExists(bikeID))
-            ) {
-              await stateHandler.removeRent(bikeID)
-            }
+          if (bikeID !== undefined && (await stateHandler.rentExists(bikeID))) {
+            await stateHandler.removeRent(bikeID)
           }
-        })
+        }
+      }
     }
 
     lastUpdate = thresholdGeofenceItems
@@ -203,7 +195,7 @@ const doBikesCheck = async () => {
         parse_mode: 'Markdown',
       })
 
-      bikeInspections.forEach(async (inspection) => {
+      for (const inspection of bikeInspections) {
         const bike = bikes.find((bike) => bike.bike_number === inspection.bike)
 
         if (bike !== undefined) {
@@ -212,8 +204,9 @@ const doBikesCheck = async () => {
             bike.trackers[0].lat,
             bike.trackers[0].lng,
           )
+          await new Promise((resolve) => setTimeout(resolve, 2000))
         }
-      })
+      }
     }
   } catch (err) {
     logger.error({ err }, 'Error during doBikesCheck loop')
@@ -273,7 +266,7 @@ const doTrackerDeadAndSubscriptionsCheck = async (): Promise<void> => {
           bike.state === 'usable',
       )
 
-      bikes.forEach(async (bike) => {
+      for (const bike of bikes) {
         if (
           DateTime.now().diff(
             DateTime.fromISO(bike.trackers[0].last_reported),
@@ -286,8 +279,9 @@ const doTrackerDeadAndSubscriptionsCheck = async (): Promise<void> => {
             process.env.ADMIN_CHAT_ID ?? '',
             `Das Bike mit der Nummer ${bike.bike_number} ist online, aber hat seit über einen Tag kein Tracker Update mehr gesendet!`,
           )
+          await new Promise((resolve) => setTimeout(resolve, 2000))
         }
-      })
+      }
     }
 
     if (currState.subscriptions.length !== 0) {
@@ -322,6 +316,7 @@ const doTrackerDeadAndSubscriptionsCheck = async (): Promise<void> => {
             bike.trackers[0].lat,
             bike.trackers[0].lng,
           )
+          await new Promise((resolve) => setTimeout(resolve, 2000))
         }
       }
     }
