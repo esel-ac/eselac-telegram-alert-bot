@@ -20,7 +20,7 @@ export const fetchWikiDocument = async (
           'Content-Type': 'application/json',
           Accept: 'application/json',
         },
-        body: JSON.stringify({ shareID }),
+        body: JSON.stringify({ shareId: shareID }),
       },
     )
 
