@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [1.14.2](https://gitlab.com/eselac/eselac-telegram-alert-bot/compare/v1.14.1...v1.14.2) (2026-04-13)
+
+
+### Bug Fixes
+
+* add due inspections amount to inspection alert ([8b68797](https://gitlab.com/eselac/eselac-telegram-alert-bot/commit/8b68797a56465ec0c38721c788234cb74f36b532))
+* language ([61f530f](https://gitlab.com/eselac/eselac-telegram-alert-bot/commit/61f530f22e1a04182e8ddeac85c1ad27369f350d))
+
 ## [1.14.1](https://gitlab.com/eselac/eselac-telegram-alert-bot/compare/v1.14.0...v1.14.1) (2026-04-11)
 
 
