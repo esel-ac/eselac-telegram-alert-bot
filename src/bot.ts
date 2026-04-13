@@ -183,7 +183,7 @@ const doBikesCheck = async () => {
       msg =
         'Die folgenden Esel wurden schon seit *' +
         (process.env.BIKE_INSPECTION_THRESHOLD_DAYS ?? '') +
-        '* Tagen nicht mehr inspiziert:\n'
+        `* Tagen nicht mehr inspiziert: (${bikeInspections.length})\n`
     }
 
     bikeInspections.forEach((inspection) => {
