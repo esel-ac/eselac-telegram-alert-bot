@@ -114,7 +114,7 @@ bot.onText(/\/follow_bike(.*)/, async (msg, match) => {
         }
         await sendMessage(
           process.env.ADMIN_CHAT_ID ?? '',
-          `Sending of live locations for bike ${bikeID} started\\. Send /stop to stop\\.${advertisementKey != undefined ? `\nTracker\\-MAC\\-Adresse: \`${macAdressString}\`` : ''}`,
+          `Sending of live locations for bike ${bikeID} started\\. Send /stop to stop\\.${advertisementKey != undefined ? `\nTracker MAC address: \`${macAdressString}\`` : ''}`,
           { parse_mode: 'MarkdownV2' },
         )
 
