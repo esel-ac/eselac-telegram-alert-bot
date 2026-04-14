@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [1.14.3](https://gitlab.com/eselac/eselac-telegram-alert-bot/compare/v1.14.2...v1.14.3) (2026-04-14)
+
+
+### Bug Fixes
+
+* don’t send geofence warnings when theres an active livelocation of that bike ([6245748](https://gitlab.com/eselac/eselac-telegram-alert-bot/commit/6245748f0660f0ed0c782024a66144c952fdd290))
+
 ## [1.14.2](https://gitlab.com/eselac/eselac-telegram-alert-bot/compare/v1.14.1...v1.14.2) (2026-04-13)
 
 
