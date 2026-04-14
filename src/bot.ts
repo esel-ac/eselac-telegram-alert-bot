@@ -65,7 +65,8 @@ const doUpdate = async () => {
         if (
           content != undefined &&
           !(
-            content.includes('moved above') &&
+            (content.includes('moved above threshold without Rent') ||
+              content.includes('geofence')) &&
             currentState.liveLocation?.bikeNumber === bikeID
           )
         ) {
