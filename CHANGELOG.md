@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [1.15.0](https://gitlab.com/eselac/eselac-telegram-alert-bot/compare/v1.14.3...v1.15.0) (2026-04-16)
+
+
+### Features
+
+* add beta endpoints where currently possible ([da047bb](https://gitlab.com/eselac/eselac-telegram-alert-bot/commit/da047bb37d10b9583b822ba157a07d5583bd645c))
+
 ## [1.14.3](https://gitlab.com/eselac/eselac-telegram-alert-bot/compare/v1.14.2...v1.14.3) (2026-04-14)
 
 
