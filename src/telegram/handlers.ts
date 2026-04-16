@@ -14,6 +14,7 @@ import {
   setOption,
   updateWikiDocument,
 } from '../api/wikiApi.js'
+import { getBikeOrUndefinedBeta } from '../beta.js'
 import { bot } from '../commands.js'
 import { StateHandler } from '../state.js'
 import { replyAndDelete } from './helpers.js'
@@ -41,7 +42,7 @@ export const handleAPIEvent = async (
     const match: string[] | undefined = msg.text?.split(' ')
     if (!match) return
 
-    const bike = await getBikeOrUndefined(match[1])
+    const bike = await getBikeOrUndefinedBeta(match[1])
 
     switch (event) {
       case 'changeLockCode': {
@@ -57,12 +58,12 @@ export const handleAPIEvent = async (
         const lockResponse = await fetchLock(
           process.env.ENDPOINT ?? '',
           process.env.ESEL_TOKEN ?? '',
-          bike.bike_number,
+          bike.bikeNumber,
         )
         if (!lockResponse.success || lockResponse.data == null) {
           await replyAndDelete(
             chatID,
-            `There was an error while trying to fetch the lock of bike ${bike.bike_number}.`,
+            `There was an error while trying to fetch the lock of bike ${bike.bikeNumber}.`,
             msg.message_id,
           )
           return
@@ -78,18 +79,18 @@ export const handleAPIEvent = async (
           const from = await getSenderName(chatID, msg)
           await replyAndDelete(
             chatID,
-            `Unlock code for the lock of Bike ${bike.bike_number} successfully updated by ${from}.`,
+            `Unlock code for the lock of Bike ${bike.bikeNumber} successfully updated by ${from}.`,
             msg.message_id,
             true,
           )
           logger.info(
-            { bikeID: bike.bike_number, from },
+            { bikeID: bike.bikeNumber, from },
             'Lock code successfully changed',
           )
         } else {
           await replyAndDelete(
             chatID,
-            `There was an error while trying to update the unlock code for the lock of bike ${bike.bike_number}.`,
+            `There was an error while trying to update the unlock code for the lock of bike ${bike.bikeNumber}.`,
             msg.message_id,
           )
         }
@@ -108,18 +109,18 @@ export const handleAPIEvent = async (
         const lockResponse = await fetchLock(
           process.env.ENDPOINT ?? '',
           process.env.ESEL_TOKEN ?? '',
-          bike.bike_number,
+          bike.bikeNumber,
         )
         if (lockResponse.success && lockResponse.data != null) {
           await replyAndDelete(
             chatID,
-            `The code of bike ${bike.bike_number} is ${lockResponse.data.lock.unlock_key}.`,
+            `The code of bike ${bike.bikeNumber} is ${lockResponse.data.lock.unlock_key}.`,
             msg.message_id,
           )
         } else {
           await replyAndDelete(
             chatID,
-            `There was an error while trying to fetch the lock of bike ${bike.bike_number}.`,
+            `There was an error while trying to fetch the lock of bike ${bike.bikeNumber}.`,
             msg.message_id,
           )
         }
@@ -134,10 +135,10 @@ export const handleAPIEvent = async (
           )
           return
         }
-        if (await stateHandler.rentExists(bike.bike_number)) {
+        if (await stateHandler.rentExists(bike.bikeNumber)) {
           await replyAndDelete(
             chatID,
-            `There already exists a rent for bike ${bike.bike_number}.`,
+            `There already exists a rent for bike ${bike.bikeNumber}.`,
             msg.message_id,
           )
           return
@@ -146,17 +147,17 @@ export const handleAPIEvent = async (
         const startRentResponse = await startRent(
           process.env.ENDPOINT ?? '',
           process.env.ESEL_TOKEN ?? '',
-          bike.bike_number,
+          bike.bikeNumber,
         )
         if (startRentResponse != null) {
           await stateHandler.addRent(
-            bike.bike_number,
+            bike.bikeNumber,
             startRentResponse.finish_url,
           )
           const from = await getSenderName(chatID, msg)
           await replyAndDelete(
             chatID,
-            `A rent has been started for bike ${bike.bike_number} by ${from}.`,
+            `A rent has been started for bike ${bike.bikeNumber} by ${from}.`,
             msg.message_id,
             true,
           )
@@ -168,22 +169,22 @@ export const handleAPIEvent = async (
           if (unlockResponse != null) {
             await replyAndDelete(
               chatID,
-              `The code of bike ${bike.bike_number} is ${unlockResponse.data.unlock_key}.`,
+              `The code of bike ${bike.bikeNumber} is ${unlockResponse.data.unlock_key}.`,
             )
           } else {
             await replyAndDelete(
               chatID,
-              `There was an error while trying to unlock bike ${bike.bike_number}.`,
+              `There was an error while trying to unlock bike ${bike.bikeNumber}.`,
             )
           }
           logger.info(
-            { bikeID: bike.bike_number, from },
+            { bikeID: bike.bikeNumber, from },
             'Rent successfully started',
           )
         } else {
           await replyAndDelete(
             chatID,
-            `There was an error while trying to rent bike ${bike.bike_number}.`,
+            `There was an error while trying to rent bike ${bike.bikeNumber}.`,
             msg.message_id,
           )
         }
@@ -198,34 +199,31 @@ export const handleAPIEvent = async (
           )
           return
         }
-        if (!(await stateHandler.rentExists(bike.bike_number))) {
+        if (!(await stateHandler.rentExists(bike.bikeNumber))) {
           await replyAndDelete(
             chatID,
-            `There is no running rent for bike ${bike.bike_number}.`,
+            `There is no running rent for bike ${bike.bikeNumber}.`,
             msg.message_id,
           )
           return
         }
 
         const finishRentResponse = await finishRent(
-          await stateHandler.getRentFinishUrl(bike.bike_number),
+          await stateHandler.getRentFinishUrl(bike.bikeNumber),
           process.env.ESEL_TOKEN ?? '',
         )
         if (finishRentResponse != null) {
-          await stateHandler.removeRent(bike.bike_number)
+          await stateHandler.removeRent(bike.bikeNumber)
           await replyAndDelete(
             chatID,
-            `Rent for bike ${bike.bike_number} successfully finished.`,
+            `Rent for bike ${bike.bikeNumber} successfully finished.`,
             msg.message_id,
           )
-          logger.info(
-            { bikeID: bike.bike_number },
-            'Rent successfully finished',
-          )
+          logger.info({ bikeID: bike.bikeNumber }, 'Rent successfully finished')
         } else {
           await replyAndDelete(
             chatID,
-            `There was an error while trying to finish the rent for bike ${bike.bike_number}.`,
+            `There was an error while trying to finish the rent for bike ${bike.bikeNumber}.`,
             msg.message_id,
           )
         }

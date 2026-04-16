@@ -4,6 +4,7 @@ import Parser from 'rss-parser'
 import { fetchBikes } from './api/eselApi.js'
 import { logger } from './api/logger.js'
 import { fetchWikiDocument, getOption } from './api/wikiApi.js'
+import { BikeResponseBeta, fetchBikesBeta } from './beta.js'
 import { bot } from './commands.js'
 import { StateHandler } from './state.js'
 import { sendLiveLocation, sendMessage } from './telegram/helpers.js'
@@ -52,9 +53,9 @@ const doUpdate = async () => {
 
     if (thresholdGeofenceItems.length > 0) {
       // Obtain a copy of all bike locations, we're gonna need it later
-      const bikes: BikeResponse[] = await fetchBikes(
-        process.env.ENDPOINT ?? '',
-        process.env.ESEL_TOKEN ?? '',
+      const bikes: BikeResponseBeta[] = await fetchBikesBeta(
+        process.env.BETA_ENDPOINT ?? '',
+        process.env.BETA_ENDPOINT_WEBHOOK_SECRET ?? '',
       )
       const currentState: State = await stateHandler.getState()
 
@@ -85,10 +86,10 @@ const doUpdate = async () => {
           if (bikeID !== undefined) {
             // Look up the location of the bike and send a telegram location along with the message
             const location: [number, number] = bikes
-              .filter((bike) => bike.bike_number === bikeID)
+              .filter((bike) => bike.bikeNumber === bikeID)
               .map((bike) => [
-                bike.trackers[0].lat,
-                bike.trackers[0].lng,
+                bike.tracker.rawLocation.lat,
+                bike.tracker.rawLocation.lng,
               ])[0] as [number, number]
 
             await bot.sendLocation(process.env.ADMIN_CHAT_ID ?? '', ...location)
@@ -217,18 +218,16 @@ const doBikesCheck = async () => {
 const doAllTrackerOfflineCheck = async (): Promise<void> => {
   try {
     if (DateTime.now().diff(mentionCooldown, 'hours').hours >= 2) {
-      let bikes: BikeResponse[] = await fetchBikes(
-        process.env.ENDPOINT ?? '',
-        process.env.ESEL_TOKEN ?? '',
+      const bikes: BikeResponseBeta[] = await fetchBikesBeta(
+        process.env.BETA_ENDPOINT ?? '',
+        process.env.BETA_ENDPOINT_WEBHOOK_SECRET ?? '',
       )
-
-      bikes = bikes.filter((bike) => bike.trackers.length !== 0)
 
       if (
         bikes.every(
           (bike) =>
             DateTime.now().diff(
-              DateTime.fromISO(bike.trackers[0].last_reported),
+              DateTime.fromISO(bike.tracker.rawLocation.recordedAt),
               'minutes',
             ).minutes > Number(process.env.TRACKER_OFFLINE_THRESHOLD_MINUTES),
         )

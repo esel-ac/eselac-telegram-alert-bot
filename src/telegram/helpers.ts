@@ -1,10 +1,10 @@
 import { DateTime, Settings } from 'luxon'
 import TelegramBot from 'node-telegram-bot-api'
-import { fetchBikes } from '../api/eselApi.js'
 import { logger } from '../api/logger.js'
+import { BikeResponseBeta, fetchBikesBeta } from '../beta.js'
 import { bot } from '../commands.js'
 import { StateHandler } from '../state.js'
-import { BikeResponse, State } from '../types.js'
+import { State } from '../types.js'
 
 Settings.defaultZone = 'Europe/Berlin'
 Settings.defaultLocale = 'de-DE'
@@ -66,18 +66,18 @@ export const sendLiveLocation = async (
   args?: Record<string, unknown>,
 ): Promise<void> => {
   try {
-    const bikes: BikeResponse[] = await fetchBikes(
-      process.env.ENDPOINT ?? '',
-      process.env.ESEL_TOKEN ?? '',
+    const bikes: BikeResponseBeta[] = await fetchBikesBeta(
+      process.env.BETA_ENDPOINT ?? '',
+      process.env.BETA_ENDPOINT_WEBHOOK_SECRET ?? '',
     )
-    const bike: BikeResponse | undefined = bikes.find(
-      (bike) => Number(bike.bike_number) === bikeNumber,
+    const bike: BikeResponseBeta | undefined = bikes.find(
+      (bike) => Number(bike.bikeNumber) === bikeNumber,
     )
     const currState: State = await stateHandler.getState()
 
-    const tracker = bike?.trackers[0]
+    if (bike == undefined) return
 
-    if (tracker == undefined) return
+    const rawLocation = bike.tracker.rawLocation
 
     // We need this, otherwise the markup gets lost on edit
     const liveLocationReplyMarkup: TelegramBot.InlineKeyboardMarkup =
@@ -106,16 +106,16 @@ export const sendLiveLocation = async (
     if (start && interval !== undefined) {
       const msg = await bot.sendLocation(
         process.env.ADMIN_CHAT_ID ?? 0,
-        tracker.lat,
-        tracker.lng,
+        rawLocation.lat,
+        rawLocation.lng,
         { live_period: parseInt('0x7FFFFFFF', 16), ...args },
       )
       await stateHandler.updateLiveLocation(
         String(bikeNumber),
         msg.message_id,
-        tracker.lat,
-        tracker.lng,
-        DateTime.fromISO(tracker.last_reported),
+        rawLocation.lat,
+        rawLocation.lng,
+        DateTime.fromISO(rawLocation.recordedAt),
         interval,
         undefined,
       )
@@ -125,10 +125,10 @@ export const sendLiveLocation = async (
     } else {
       if (
         currState.liveLocation != null &&
-        (tracker.lat !== currState.liveLocation.lat ||
-          tracker.lng !== currState.liveLocation.lng)
+        (rawLocation.lat !== currState.liveLocation.lat ||
+          rawLocation.lng !== currState.liveLocation.lng)
       ) {
-        await bot.editMessageLiveLocation(tracker.lat, tracker.lng, {
+        await bot.editMessageLiveLocation(rawLocation.lat, rawLocation.lng, {
           chat_id: process.env.ADMIN_CHAT_ID,
           message_id: currState.liveLocation.msgIDs.admin,
           reply_markup: liveLocationReplyMarkup,
@@ -136,15 +136,15 @@ export const sendLiveLocation = async (
         await stateHandler.updateLiveLocation(
           String(bikeNumber),
           currState.liveLocation.msgIDs.admin,
-          tracker.lat,
-          tracker.lng,
-          DateTime.fromISO(tracker.last_reported),
+          rawLocation.lat,
+          rawLocation.lng,
+          DateTime.fromISO(rawLocation.recordedAt),
           interval,
           currState.liveLocation.msgIDs.community ?? undefined,
         )
 
         if (currState.liveLocation.msgIDs.community != null) {
-          await bot.editMessageLiveLocation(tracker.lat, tracker.lng, {
+          await bot.editMessageLiveLocation(rawLocation.lat, rawLocation.lng, {
             chat_id: process.env.COMMUNITY_HUNT_CHAT_ID,
             message_id: currState.liveLocation.msgIDs.community,
           })

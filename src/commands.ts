@@ -4,6 +4,7 @@ import TelegramBot from 'node-telegram-bot-api'
 import { getBikeOrUndefined } from './api/eselApi.js'
 import { logger } from './api/logger.js'
 import { fetchWikiDocumentList } from './api/wikiApi.js'
+import { BikeResponseBeta, getBikeOrUndefinedBeta } from './beta.js'
 import { StateHandler } from './state.js'
 import { handleAPIEvent, handleBikeEvent } from './telegram/handlers.js'
 import {
@@ -34,6 +35,7 @@ const requiredEnvVars = [
   'WIKI_TOKEN',
   'ENDPOINT',
   'BETA_ENDPOINT',
+  'BETA_ENDPOINT_WEBHOOK_SECRET',
   'ESEL_TOKEN',
   'BIKE_INSPECTION_THRESHOLD_DAYS',
   'TRACKER_OFFLINE_THRESHOLD_MINUTES',
@@ -86,7 +88,8 @@ bot.onText(/\/follow_bike(.*)/, async (msg, match) => {
       }
       const bikeID = bikeIDMatch[0]
 
-      const bike: BikeResponse | undefined = await getBikeOrUndefined(bikeID)
+      const bike: BikeResponseBeta | undefined =
+        await getBikeOrUndefinedBeta(bikeID)
 
       if (bike === undefined) {
         await sendMessage(
@@ -94,27 +97,9 @@ bot.onText(/\/follow_bike(.*)/, async (msg, match) => {
           `Bike with number ${bikeID} not found.`,
         )
       } else {
-        let macAdressString = ''
-        const advertisementKey = /.*advertisement_key = "([^"]+)".*/.exec(
-          bike.trackers[0].api_key,
-        )?.[1]
-
-        if (advertisementKey != undefined) {
-          const buffer = Buffer.from(advertisementKey, 'base64')
-          if (buffer.length > 0) {
-            buffer[0] |= 0xc0 // Sets the 2 most significant bits to 1
-          }
-          macAdressString =
-            buffer
-              .toString('hex')
-              .slice(0, 12)
-              .match(/.{2}/g)
-              ?.join(':')
-              .toUpperCase() ?? ''
-        }
         await sendMessage(
           process.env.ADMIN_CHAT_ID ?? '',
-          `Sending of live locations for bike ${bikeID} started\\. Send /stop to stop\\.${advertisementKey != undefined ? `\nTracker MAC address: \`${macAdressString}\`` : ''}`,
+          `Sending of live locations for bike ${bikeID} started\\. Send /stop to stop\\. Tracker MAC address: \`${bike.tracker.macAddress}\``,
           { parse_mode: 'MarkdownV2' },
         )
 
@@ -428,7 +413,8 @@ bot.onText(/\/subscribe(.*)/, async (msg, match) => {
         return
       }
 
-      const bike: BikeResponse | undefined = await getBikeOrUndefined(bikeID)
+      const bike: BikeResponseBeta | undefined =
+        await getBikeOrUndefinedBeta(bikeID)
 
       if (bike === undefined) {
         await replyAndDelete(
@@ -439,13 +425,13 @@ bot.onText(/\/subscribe(.*)/, async (msg, match) => {
       } else {
         await stateHandler.addSubscription(
           Number(bikeID),
-          bike.trackers[0].lat,
-          bike.trackers[0].lng,
+          bike.tracker.rawLocation.lat,
+          bike.tracker.rawLocation.lng,
         )
 
         await sendMessage(
           process.env.ADMIN_CHAT_ID ?? '',
-          `Bike mit der Nummer ${bikeID} der Liste der Subscriptions hinzugefügt. Schreibe \`/unsubscribe ${bikeID}\` zum Beenden. Aktuelle Position:\n(${DateTime.fromISO(bike.trackers[0].last_reported).toFormat('HH:mm:ss – dd.MM.yy (z)')})`,
+          `Bike mit der Nummer ${bikeID} der Liste der Subscriptions hinzugefügt. Schreibe \`/unsubscribe ${bikeID}\` zum Beenden. Aktuelle Position:\n(${DateTime.fromISO(bike.tracker.rawLocation.recordedAt).toFormat('HH:mm:ss – dd.MM.yy (z)')})`,
           { reply_to_message_id: msg.message_id, parse_mode: 'Markdown' },
         )
         logger.info({ bikeID }, 'Subscribed to bike locations')
