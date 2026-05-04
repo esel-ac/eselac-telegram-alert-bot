@@ -65,17 +65,21 @@ const doUpdate = async () => {
         const bikeID: string | undefined = (content?.match(/\d{4}/g) ?? [])[0]
         if (
           content != undefined &&
+          bikeID != undefined &&
           !(
             (content.includes('moved above threshold without Rent') ||
               content.includes('geofence')) &&
-            currentState.liveLocation?.bikeNumber === bikeID
+            (currentState.liveLocation?.bikeNumber === bikeID ||
+              currentState.subscriptions
+                .map((subscription) => subscription.id)
+                .includes(Number(bikeID)) ||
+              currentState.mutedBikes.includes(bikeID))
           )
         ) {
           let bikeLocsLink = ''
 
-          if (bikeID != null) {
-            bikeLocsLink = `\n${process.env.BETA_ENDPOINT ?? ''}/locations?filter=bikeNumber:${bikeID}`
-          }
+          bikeLocsLink = `\n${process.env.BETA_ENDPOINT ?? ''}/locations?filter=bikeNumber:${bikeID}`
+
           await sendMessage(
             process.env.ADMIN_CHAT_ID ?? '',
             content + bikeLocsLink,
@@ -83,18 +87,17 @@ const doUpdate = async () => {
               parse_mode: 'HTML',
             },
           )
-          if (bikeID !== undefined) {
-            // Look up the location of the bike and send a telegram location along with the message
-            const location: [number, number] = bikes
-              .filter((bike) => bike.bikeNumber === bikeID)
-              .map((bike) => [
-                bike.tracker.rawLocation.lat,
-                bike.tracker.rawLocation.lng,
-              ])[0] as [number, number]
 
-            await bot.sendLocation(process.env.ADMIN_CHAT_ID ?? '', ...location)
-            await new Promise((resolve) => setTimeout(resolve, 2000))
-          }
+          // Look up the location of the bike and send a telegram location along with the message
+          const location: [number, number] = bikes
+            .filter((bike) => bike.bikeNumber === bikeID)
+            .map((bike) => [
+              bike.tracker.rawLocation.lat,
+              bike.tracker.rawLocation.lng,
+            ])[0] as [number, number]
+
+          await bot.sendLocation(process.env.ADMIN_CHAT_ID ?? '', ...location)
+          await new Promise((resolve) => setTimeout(resolve, 2000))
         }
       }
     }

@@ -15,6 +15,7 @@ export class StateHandler {
       liveLocation: null,
       subscriptions: [],
       rents: [],
+      mutedBikes: [],
     }
   }
 
@@ -110,6 +111,7 @@ export class StateHandler {
       return {
         ...currState,
         rents: currState.rents.concat({
+          startedAt: DateTime.now().toISO(),
           bikeNumber,
           finishUrl: finishUrl,
         }),
@@ -184,5 +186,25 @@ export class StateHandler {
         intervalID: intervalID ?? currState.liveLocation?.intervalID ?? 0,
       },
     }))
+  }
+
+  public muteBike = async (bikeNumber: string): Promise<void> => {
+    await this.queueUpdate((currState) => ({
+      ...currState,
+      mutedBikes: [...new Set([...currState.mutedBikes, bikeNumber])],
+    }))
+  }
+
+  public unmuteBike = async (bikeNumber: string): Promise<void> => {
+    await this.queueUpdate((currState) => ({
+      ...currState,
+      mutedBikes: currState.mutedBikes.filter(
+        (mutedBike) => mutedBike !== bikeNumber,
+      ),
+    }))
+  }
+
+  public isBikeMuted = async (bikeNumber: string): Promise<boolean> => {
+    return (await this.getState()).mutedBikes.includes(bikeNumber)
   }
 }

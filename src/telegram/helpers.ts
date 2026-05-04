@@ -14,7 +14,7 @@ const stateHandler = new StateHandler()
 export const sendMessage = async (
   id: TelegramBot.ChatId,
   msg: string,
-  args: Record<string, unknown> = {},
+  args: TelegramBot.SendMessageOptions = {},
 ): Promise<(TelegramBot.Message | null)[]> => {
   const splitMessage: string[] = msg.split('\n').map((l) => `${l}\n`)
   const messages: string[] = []

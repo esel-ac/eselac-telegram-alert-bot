@@ -1,4 +1,4 @@
-import { DateTime } from 'luxon'
+import type { DateTime } from 'luxon'
 
 interface TrackerTypeResponse {
   name: string
@@ -109,6 +109,7 @@ export interface BikeSubscription {
 }
 
 export interface Rent {
+  startedAt: string
   bikeNumber: string
   finishUrl: string
 }
@@ -117,6 +118,7 @@ export interface State {
   subscriptions: BikeSubscription[]
   liveLocation: LiveLocation | null
   rents: Rent[]
+  mutedBikes: string[]
 }
 
 export interface RentStartResponse {

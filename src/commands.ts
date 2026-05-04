@@ -513,6 +513,155 @@ bot.onText(/\/finish_rent(.*)/, async (msg, match) => {
   }
 })
 
+bot.onText(/\/mute(.*)/, async (msg, match) => {
+  try {
+    if (msg.chat.id === Number(process.env.ADMIN_CHAT_ID ?? '')) {
+      const bikeIDMatch = match?.[1]?.trim().match(/^\d{4}/)
+      if (!bikeIDMatch) {
+        await replyAndDelete(
+          process.env.ADMIN_CHAT_ID ?? '',
+          'You need to provide a Bike ID.',
+          msg.message_id,
+        )
+        return
+      }
+      const bikeID = bikeIDMatch[0]
+
+      if (await stateHandler.isBikeMuted(bikeID)) {
+        await sendMessage(
+          process.env.ADMIN_CHAT_ID ?? '',
+          `The Bike with ID ${bikeID} is already muted.`,
+          { reply_to_message_id: msg.message_id },
+        )
+        return
+      }
+
+      const bike: BikeResponseBeta | undefined =
+        await getBikeOrUndefinedBeta(bikeID)
+
+      if (bike === undefined) {
+        await sendMessage(
+          process.env.ADMIN_CHAT_ID ?? '',
+          `Bike with number ${bikeID} not found.`,
+        )
+      } else {
+        await sendMessage(
+          process.env.ADMIN_CHAT_ID ?? '',
+          `Bike with ID ${bikeID} is now muted. The bot will no longer send alerts that affect ${bikeID} except bike subscriptions. Don’t forget to unmute it with \`/unmute ${bikeID}\`.`,
+          { reply_to_message_id: msg.message_id, parse_mode: 'Markdown' },
+        )
+
+        await stateHandler.muteBike(bikeID)
+
+        logger.info({ bikeID }, 'Muted bike')
+      }
+    }
+  } catch (err) {
+    logger.error({ err, command: '/mute' }, 'Error in command handler')
+  }
+})
+
+bot.onText(/\/unmute(.*)/, async (msg, match) => {
+  try {
+    if (msg.chat.id === Number(process.env.ADMIN_CHAT_ID ?? '')) {
+      const bikeIDMatch = match?.[1]?.trim().match(/^\d{4}/)
+      if (!bikeIDMatch) {
+        await replyAndDelete(
+          process.env.ADMIN_CHAT_ID ?? '',
+          'You need to provide a Bike ID.',
+          msg.message_id,
+        )
+        return
+      }
+      const bikeID = bikeIDMatch[0]
+
+      if (!(await stateHandler.isBikeMuted(bikeID))) {
+        await sendMessage(
+          process.env.ADMIN_CHAT_ID ?? '',
+          `The Bike with ID ${bikeID} is not muted.`,
+          { reply_to_message_id: msg.message_id },
+        )
+        return
+      }
+
+      const bike: BikeResponseBeta | undefined =
+        await getBikeOrUndefinedBeta(bikeID)
+
+      if (bike === undefined) {
+        await sendMessage(
+          process.env.ADMIN_CHAT_ID ?? '',
+          `Bike with number ${bikeID} not found.`,
+        )
+      } else {
+        await sendMessage(
+          process.env.ADMIN_CHAT_ID ?? '',
+          `Bike with ID ${bikeID} is now no longer muted.`,
+          { reply_to_message_id: msg.message_id, parse_mode: 'Markdown' },
+        )
+
+        await stateHandler.unmuteBike(bikeID)
+
+        logger.info({ bikeID }, 'Unmuted bike')
+      }
+    }
+  } catch (err) {
+    logger.error({ err, command: '/unmute' }, 'Error in command handler')
+  }
+})
+
+bot.onText(/\/get_state(.*)/, async (msg) => {
+  try {
+    if (msg.chat.id === Number(process.env.ADMIN_CHAT_ID)) {
+      const currState: State = await stateHandler.getState()
+
+      await sendMessage(
+        process.env.ADMIN_CHAT_ID ?? '',
+        'Current state of the bot:\n\n' +
+          'Live Location: ' +
+          (currState.liveLocation != null ?
+            `\`${currState.liveLocation.bikeNumber}\` _[Jump to message](https://t.me/c/${process.env.ADMIN_CHAT_ID}/?${currState.liveLocation.msgIDs.admin})_`
+          : '_None_') +
+          '\nSubscriptions: ' +
+          (currState.subscriptions.length > 0 ?
+            currState.subscriptions
+              .map((subscription) => `\`${subscription.id}\``)
+              .join(', ')
+          : '_None_') +
+          '\nRents: ' +
+          (currState.rents.length > 0 ?
+            currState.rents
+              .map(
+                (rent) =>
+                  `\`${rent.bikeNumber}\` \\(Expiring: ![time](tg://time?unix=${DateTime.fromISO(rent.startedAt).plus({ hours: 6 }).toUnixInteger()}&format=r)\\)`,
+              )
+              .join(', ')
+          : '_None_') +
+          '\nMuted bikes: ' +
+          (currState.mutedBikes.length > 0 ?
+            currState.mutedBikes
+              .map((mutedBike) => `\`${mutedBike}\``)
+              .join(', ')
+          : '_None_'),
+        {
+          reply_to_message_id: msg.message_id,
+          parse_mode: 'MarkdownV2',
+        },
+      )
+
+      if (currState.liveLocation != null) {
+        const currLoc: LiveLocation = currState.liveLocation
+        await sendMessage(
+          process.env.ADMIN_CHAT_ID ?? '',
+          `The last location of this Live Location was at (${currLoc.lat}, ${currLoc.lng}) at ${currLoc.time.toFormat('dd-MM-yyyy HH:mm')}.`,
+          { reply_to_message_id: currLoc.msgIDs.admin },
+        )
+      }
+    }
+  } catch (err) {
+    logger.error({ err, command: '/get_state' }, 'Error in command handler')
+  }
+})
+
 bot.on('callback_query', async (query) => {
   const currState: State = await stateHandler.getState()
   try {
