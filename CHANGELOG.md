@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [1.16.0](https://gitlab.com/eselac/eselac-telegram-alert-bot/compare/v1.15.0...v1.16.0) (2026-05-04)
+
+
+### Features
+
+* add bike mute feature, getState command and ignore alerts of bikes within subscriptions aswell ([1660a84](https://gitlab.com/eselac/eselac-telegram-alert-bot/commit/1660a84867adcd9cb03ad1806f56c25aa975387b))
+
+
+### Bug Fixes
+
+* shorten timezone display ([def5039](https://gitlab.com/eselac/eselac-telegram-alert-bot/commit/def5039dcacac7dc0aef9252833d2b26bc739f89))
+
 ## [1.15.0](https://gitlab.com/eselac/eselac-telegram-alert-bot/compare/v1.14.3...v1.15.0) (2026-04-16)
 
 
