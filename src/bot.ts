@@ -312,7 +312,7 @@ const doTrackerDeadAndSubscriptionsCheck = async (): Promise<void> => {
 
           await sendMessage(
             process.env.ADMIN_CHAT_ID ?? '',
-            `Neue Position von Bike ${subscription.id}:\n(${DateTime.fromISO(bike.trackers[0].last_reported).toFormat('HH:mm:ss – dd.MM.yy (z)')})`,
+            `Neue Position von Bike ${subscription.id}:\n(${DateTime.fromISO(bike.trackers[0].last_reported).toFormat('HH:mm:ss – dd.MM.yy (ZZZZ)')})`,
           )
           await bot.sendLocation(
             process.env.ADMIN_CHAT_ID ?? '',

@@ -431,7 +431,7 @@ bot.onText(/\/subscribe(.*)/, async (msg, match) => {
 
         await sendMessage(
           process.env.ADMIN_CHAT_ID ?? '',
-          `Bike mit der Nummer ${bikeID} der Liste der Subscriptions hinzugefügt. Schreibe \`/unsubscribe ${bikeID}\` zum Beenden. Aktuelle Position:\n(${DateTime.fromISO(bike.tracker.rawLocation.recordedAt).toFormat('HH:mm:ss – dd.MM.yy (z)')})`,
+          `Bike mit der Nummer ${bikeID} der Liste der Subscriptions hinzugefügt. Schreibe \`/unsubscribe ${bikeID}\` zum Beenden. Aktuelle Position:\n(${DateTime.fromISO(bike.tracker.rawLocation.recordedAt).toFormat('HH:mm:ss – dd.MM.yy (ZZZZ)')})`,
           { reply_to_message_id: msg.message_id, parse_mode: 'Markdown' },
         )
         logger.info({ bikeID }, 'Subscribed to bike locations')
