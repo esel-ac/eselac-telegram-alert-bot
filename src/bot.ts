@@ -191,9 +191,11 @@ const doBikesCheck = async () => {
         `* Tagen nicht mehr inspiziert: (${bikeInspections.length})\n`
     }
 
-    bikeInspections.forEach((inspection) => {
-      msg += `- *${inspection.bike}:* Letzte Inspektion vor ${inspection.time} Tagen\n`
-    })
+    bikeInspections
+      .sort((a, b) => b.time - a.time)
+      .forEach((inspection) => {
+        msg += `- *${inspection.bike}:* Letzte Inspektion vor ${inspection.time} Tagen\n`
+      })
 
     if (bikeInspections.length > 0) {
       await sendMessage(process.env.ADMIN_ANNOUNCEMENTS_CHANNEL_ID ?? '', msg, {
