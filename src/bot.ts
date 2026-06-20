@@ -78,7 +78,7 @@ const doUpdate = async () => {
         ) {
           let bikeLocsLink = ''
 
-          bikeLocsLink = `\n${process.env.BETA_ENDPOINT ?? ''}/locations?filter=bikeNumber:${bikeID}`
+          bikeLocsLink = `\n${process.env.BETA_ENDPOINT ?? ''}/admin/locations?filter=bikeNumber:${bikeID}`
 
           await sendMessage(
             process.env.ADMIN_CHAT_ID ?? '',
