@@ -1,5 +1,5 @@
+import { CronJob } from 'cron'
 import { DateTime, Settings } from 'luxon'
-import * as cron from 'node-cron'
 import Parser from 'rss-parser'
 import { fetchBikes } from './api/eselApi.js'
 import { logger } from './api/logger.js'
@@ -125,6 +125,7 @@ const doUpdate = async () => {
 }
 
 const doBikesCheck = async () => {
+  logger.info('Commencing bikes check…')
   try {
     let msg = ''
     const bikeInspections: { bike: string; time: number }[] = []
@@ -218,6 +219,7 @@ const doBikesCheck = async () => {
   } catch (err) {
     logger.error({ err }, 'Error during doBikesCheck loop')
   }
+  logger.info('Bikes check completed')
 }
 
 const doAllTrackerOfflineCheck = async (): Promise<void> => {
@@ -349,14 +351,18 @@ bot.on('polling_error', (err) => {
   logger.error({ err }, 'Telegram bot polling error')
 })
 
-cron.schedule(
-  '0 12 * * *',
+new CronJob(
+  '* 12 * * *',
   Number(process.env.INSPECTION_ALERT) === 1 ?
     async () => doBikesCheck()
   : () => {
       // noop
     },
-  { runOnInit: false, timezone: 'Europe/Berlin' },
+  null,
+  true,
+  'Europe/Berlin',
+  null,
+  false,
 )
 
 try {
