@@ -53,9 +53,7 @@ export class StateHandler {
       state.liveLocation != null &&
       typeof state.liveLocation.time === 'string'
     ) {
-      state.liveLocation.time = DateTime.fromISO(
-        state.liveLocation.time as string,
-      )
+      state.liveLocation.time = DateTime.fromISO(state.liveLocation.time)
     }
 
     return state

@@ -193,7 +193,7 @@ bot.onText(/\/ping(.*)/, async (msg) => {
         process.env.ADMIN_CHAT_ID ?? '',
         'I am active in this chat.',
         {
-          reply_to_message_id: msg.message_id,
+          reply_parameters: { message_id: msg.message_id },
         },
       )
 
@@ -202,7 +202,7 @@ bot.onText(/\/ping(.*)/, async (msg) => {
         await sendMessage(
           process.env.ADMIN_CHAT_ID ?? '',
           `The last location of this Live Location was at (${currLoc.lat}, ${currLoc.lng}) at ${currLoc.time.toFormat('dd-MM-yyyy HH:mm')}.`,
-          { reply_to_message_id: currLoc.msgIDs.admin },
+          { reply_parameters: { message_id: msg.message_id } },
         )
       }
     }
@@ -379,7 +379,10 @@ bot.onText(/\/get_todos(.*)/, async (msg) => {
           '```markdown\n' +
             toDoDocument.text.replace(/\[(.+)\]\(.*?\)/g, '$1') +
             '```',
-          { reply_to_message_id: msg.message_id, parse_mode: 'MarkdownV2' },
+          {
+            reply_parameters: { message_id: msg.message_id },
+            parse_mode: 'MarkdownV2',
+          },
         )
         logger.info('Fetched and sent todos from wiki')
       }
@@ -408,7 +411,7 @@ bot.onText(/\/subscribe(.*)/, async (msg, match) => {
         await sendMessage(
           process.env.ADMIN_CHAT_ID ?? '',
           `Das Bike mit der Nummer ${bikeID} ist bereits in der Liste der Subscriptions!`,
-          { reply_to_message_id: msg.message_id },
+          { reply_parameters: { message_id: msg.message_id } },
         )
         return
       }
@@ -432,7 +435,10 @@ bot.onText(/\/subscribe(.*)/, async (msg, match) => {
         await sendMessage(
           process.env.ADMIN_CHAT_ID ?? '',
           `Bike mit der Nummer ${bikeID} der Liste der Subscriptions hinzugefügt. Schreibe \`/unsubscribe ${bikeID}\` zum Beenden. Aktuelle Position:\n(${DateTime.fromISO(bike.tracker.rawLocation.recordedAt).toFormat('HH:mm:ss – dd.MM.yy (ZZZZ)')})`,
-          { reply_to_message_id: msg.message_id, parse_mode: 'Markdown' },
+          {
+            reply_parameters: { message_id: msg.message_id },
+            parse_mode: 'Markdown',
+          },
         )
         logger.info({ bikeID }, 'Subscribed to bike locations')
       }
@@ -460,7 +466,7 @@ bot.onText(/\/unsubscribe(.*)/, async (msg, match) => {
         await sendMessage(
           process.env.ADMIN_CHAT_ID ?? '',
           `Das Bike mit der Nummer ${bikeID} ist nicht in der Liste der Subscriptions!`,
-          { reply_to_message_id: msg.message_id },
+          { reply_parameters: { message_id: msg.message_id } },
         )
         return
       }
@@ -468,7 +474,7 @@ bot.onText(/\/unsubscribe(.*)/, async (msg, match) => {
       await sendMessage(
         process.env.ADMIN_CHAT_ID ?? '',
         `Bike mit der Nummer ${bikeID} aus der Liste der Subscriptions entfernt.`,
-        { reply_to_message_id: msg.message_id },
+        { reply_parameters: { message_id: msg.message_id } },
       )
       logger.info({ bikeID }, 'Unsubscribed from bike locations')
     }
@@ -531,7 +537,7 @@ bot.onText(/\/mute(.*)/, async (msg, match) => {
         await sendMessage(
           process.env.ADMIN_CHAT_ID ?? '',
           `The Bike with ID ${bikeID} is already muted.`,
-          { reply_to_message_id: msg.message_id },
+          { reply_parameters: { message_id: msg.message_id } },
         )
         return
       }
@@ -548,7 +554,10 @@ bot.onText(/\/mute(.*)/, async (msg, match) => {
         await sendMessage(
           process.env.ADMIN_CHAT_ID ?? '',
           `Bike with ID ${bikeID} is now muted. The bot will no longer send alerts that affect ${bikeID} except bike subscriptions. Don’t forget to unmute it with \`/unmute ${bikeID}\`.`,
-          { reply_to_message_id: msg.message_id, parse_mode: 'Markdown' },
+          {
+            reply_parameters: { message_id: msg.message_id },
+            parse_mode: 'Markdown',
+          },
         )
 
         await stateHandler.muteBike(bikeID)
@@ -579,7 +588,7 @@ bot.onText(/\/unmute(.*)/, async (msg, match) => {
         await sendMessage(
           process.env.ADMIN_CHAT_ID ?? '',
           `The Bike with ID ${bikeID} is not muted.`,
-          { reply_to_message_id: msg.message_id },
+          { reply_parameters: { message_id: msg.message_id } },
         )
         return
       }
@@ -596,7 +605,10 @@ bot.onText(/\/unmute(.*)/, async (msg, match) => {
         await sendMessage(
           process.env.ADMIN_CHAT_ID ?? '',
           `Bike with ID ${bikeID} is now no longer muted.`,
-          { reply_to_message_id: msg.message_id, parse_mode: 'Markdown' },
+          {
+            reply_parameters: { message_id: msg.message_id },
+            parse_mode: 'Markdown',
+          },
         )
 
         await stateHandler.unmuteBike(bikeID)
@@ -643,7 +655,7 @@ bot.onText(/\/get_state(.*)/, async (msg) => {
               .join(', ')
           : '_None_'),
         {
-          reply_to_message_id: msg.message_id,
+          reply_parameters: { message_id: msg.message_id },
           parse_mode: 'MarkdownV2',
         },
       )
@@ -653,7 +665,7 @@ bot.onText(/\/get_state(.*)/, async (msg) => {
         await sendMessage(
           process.env.ADMIN_CHAT_ID ?? '',
           `The last location of this Live Location was at (${currLoc.lat}, ${currLoc.lng}) at ${currLoc.time.toFormat('dd-MM-yyyy HH:mm')}.`,
-          { reply_to_message_id: currLoc.msgIDs.admin },
+          { reply_parameters: { message_id: currLoc.msgIDs.admin } },
         )
       }
     }

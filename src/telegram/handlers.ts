@@ -1,5 +1,5 @@
 import { DateTime, Settings } from 'luxon'
-import TelegramBot from 'node-telegram-bot-api'
+import { ChatId, Message } from 'node-telegram-bot-api'
 import {
   changeLockCode,
   fetchLock,
@@ -26,7 +26,7 @@ const stateHandler = new StateHandler()
 
 const getSenderName = async (
   chatID: string | number,
-  msg: TelegramBot.Message,
+  msg: Message,
 ): Promise<string> => {
   const chat = await bot.getChat(chatID)
   if (chat.type === 'channel') return msg.author_signature ?? ''
@@ -36,7 +36,7 @@ const getSenderName = async (
 export const handleAPIEvent = async (
   event: string,
   chatID: string = process.env.ADMIN_CHAT_ID ?? '',
-  msg: TelegramBot.Message,
+  msg: Message,
 ): Promise<void> => {
   try {
     const match: string[] | undefined = msg.text?.split(' ')
@@ -237,8 +237,8 @@ export const handleAPIEvent = async (
 
 export const handleBikeEvent = async (
   event = 'inspection',
-  chatID: TelegramBot.ChatId = process.env.ADMIN_CHAT_ID ?? '',
-  msg: TelegramBot.Message,
+  chatID: ChatId = process.env.ADMIN_CHAT_ID ?? '',
+  msg: Message,
 ): Promise<void> => {
   try {
     const match: string[] | undefined = msg.text?.split(' ')

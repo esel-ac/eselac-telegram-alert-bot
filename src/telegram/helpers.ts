@@ -1,5 +1,10 @@
 import { DateTime, Settings } from 'luxon'
-import TelegramBot from 'node-telegram-bot-api'
+import {
+  ChatId,
+  InlineKeyboardMarkup,
+  Message,
+  SendMessageParams,
+} from 'node-telegram-bot-api'
 import { logger } from '../api/logger.js'
 import { BikeResponseBeta, fetchBikesBeta } from '../beta.js'
 import { bot } from '../commands.js'
@@ -12,10 +17,10 @@ Settings.defaultLocale = 'de-DE'
 const stateHandler = new StateHandler()
 
 export const sendMessage = async (
-  id: TelegramBot.ChatId,
+  id: ChatId,
   msg: string,
-  args: TelegramBot.SendMessageOptions = {},
-): Promise<(TelegramBot.Message | null)[]> => {
+  args: Omit<SendMessageParams, 'chat_id' | 'text'> = {},
+): Promise<(Message | null)[]> => {
   const splitMessage: string[] = msg.split('\n').map((l) => `${l}\n`)
   const messages: string[] = []
 
@@ -44,7 +49,7 @@ export const sendMessage = async (
   }
 
   try {
-    let first: TelegramBot.Message | null = null
+    let first: Message | null = null
     for (const message of messages) {
       if (messages.indexOf(message) === 0) {
         first = await bot.sendMessage(id, message, args)
@@ -80,7 +85,7 @@ export const sendLiveLocation = async (
     const rawLocation = bike.tracker.rawLocation
 
     // We need this, otherwise the markup gets lost on edit
-    const liveLocationReplyMarkup: TelegramBot.InlineKeyboardMarkup =
+    const liveLocationReplyMarkup: InlineKeyboardMarkup =
       currState.liveLocation?.msgIDs.community != null ?
         {
           inline_keyboard: [
@@ -157,7 +162,7 @@ export const sendLiveLocation = async (
 }
 
 export const replyAndDelete = async (
-  chatID: TelegramBot.ChatId,
+  chatID: ChatId,
   text: string,
   msgIDToAck?: number,
   forwardOnSuccess = false,
