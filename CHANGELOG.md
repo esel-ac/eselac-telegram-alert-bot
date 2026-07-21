@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [1.18.2](https://gitlab.com/eselac/eselac-telegram-alert-bot/compare/v1.18.1...v1.18.2) (2026-07-21)
+
+
+### Bug Fixes
+
+* cron expression ([db2f24b](https://gitlab.com/eselac/eselac-telegram-alert-bot/commit/db2f24b5fb611872b0b17a1af1ee22bf2c190706))
+
 ## [1.18.1](https://gitlab.com/eselac/eselac-telegram-alert-bot/compare/v1.18.0...v1.18.1) (2026-07-20)
 
 
