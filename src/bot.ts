@@ -352,7 +352,7 @@ bot.on('polling_error', (err) => {
 })
 
 new CronJob(
-  '* 12 * * *',
+  '0 12 * * *',
   Number(process.env.INSPECTION_ALERT) === 1 ?
     async () => doBikesCheck()
   : () => {
