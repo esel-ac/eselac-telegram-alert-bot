@@ -428,13 +428,13 @@ bot.onText(/\/subscribe(.*)/, async (msg, match) => {
       } else {
         await stateHandler.addSubscription(
           Number(bikeID),
-          bike.tracker.rawLocation.lat,
-          bike.tracker.rawLocation.lng,
+          bike.tracker.rawLocation?.lat,
+          bike.tracker.rawLocation?.lng,
         )
 
         await sendMessage(
           process.env.ADMIN_CHAT_ID ?? '',
-          `Bike mit der Nummer ${bikeID} der Liste der Subscriptions hinzugefügt. Schreibe \`/unsubscribe ${bikeID}\` zum Beenden. Aktuelle Position:\n(${DateTime.fromISO(bike.tracker.rawLocation.recordedAt).toFormat('HH:mm:ss – dd.MM.yy (ZZZZ)')})`,
+          `Bike mit der Nummer ${bikeID} der Liste der Subscriptions hinzugefügt. Schreibe \`/unsubscribe ${bikeID}\` zum Beenden. Aktuelle Position:\n(${DateTime.fromISO(bike.tracker.rawLocation?.recordedAt ?? '').toFormat('HH:mm:ss – dd.MM.yy (ZZZZ)')})`,
           {
             reply_parameters: { message_id: msg.message_id },
             parse_mode: 'Markdown',

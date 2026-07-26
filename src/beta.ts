@@ -1,10 +1,11 @@
 import { createHmac } from 'crypto'
+import { DateTime } from 'luxon'
 import { logger } from './api/logger.js'
 
 interface TrackerResponseBeta {
   name: string
   macAddress: string
-  rawLocation: {
+  rawLocation?: {
     lat: number
     lng: number
     recordedAt: string
@@ -47,16 +48,17 @@ export const fetchBikesBeta = async (
   secret: string,
 ): Promise<BikeResponseBeta[]> => {
   try {
-    const signature = createHmac('sha256', secret).update('').digest('hex')
-    const response: Response = await fetch(
-      endpoint + '/api/v1/admin/vehicle_status.json',
-      {
-        headers: {
-          'X-Hub-Signature-256': 'sha256=' + signature,
-          Accept: 'application/json',
-        },
+    const path = '/api/v1/admin/vehicle_status.json'
+    const timestamp = DateTime.now().setZone('UTC').toSeconds()
+    const signature = constructSignature(secret, `${timestamp}\nGET\n${path}\n`)
+
+    const response: Response = await fetch(endpoint + path, {
+      headers: {
+        'X-Hub-Signature-256': signature,
+        'X-Hub-Timestamp': timestamp.toString(),
+        Accept: 'application/json',
       },
-    )
+    })
 
     if (response.ok && response.status === 200) {
       return (await response.json()) as BikeResponseBeta[]
@@ -75,3 +77,6 @@ export const fetchBikesBeta = async (
     throw err
   }
 }
+
+const constructSignature = (secret: string, payload: string): string =>
+  `sha256=${createHmac('sha256', secret).update(payload).digest('hex')}`

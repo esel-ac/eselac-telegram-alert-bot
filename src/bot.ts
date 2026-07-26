@@ -92,8 +92,8 @@ const doUpdate = async () => {
           const location: [number, number] = bikes
             .filter((bike) => bike.bikeNumber === bikeID)
             .map((bike) => [
-              bike.tracker.rawLocation.lat,
-              bike.tracker.rawLocation.lng,
+              bike.tracker.rawLocation?.lat,
+              bike.tracker.rawLocation?.lng,
             ])[0] as [number, number]
 
           await bot.sendLocation(process.env.ADMIN_CHAT_ID ?? '', ...location)
@@ -231,13 +231,17 @@ const doAllTrackerOfflineCheck = async (): Promise<void> => {
       )
 
       if (
-        bikes.every(
-          (bike) =>
-            DateTime.now().diff(
-              DateTime.fromISO(bike.tracker.rawLocation.recordedAt),
-              'minutes',
-            ).minutes > Number(process.env.TRACKER_OFFLINE_THRESHOLD_MINUTES),
-        )
+        bikes
+          .filter(
+            (bike) => bike.tracker.rawLocation != undefined && bike.available,
+          )
+          .every(
+            (bike) =>
+              DateTime.now().diff(
+                DateTime.fromISO(bike.tracker.rawLocation?.recordedAt ?? ''),
+                'minutes',
+              ).minutes > Number(process.env.TRACKER_OFFLINE_THRESHOLD_MINUTES),
+          )
       ) {
         const users: string = (process.env.USERS_TO_MENTION ?? '')
           .split(',')
