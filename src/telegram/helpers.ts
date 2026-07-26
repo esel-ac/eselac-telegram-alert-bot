@@ -111,16 +111,16 @@ export const sendLiveLocation = async (
     if (start && interval !== undefined) {
       const msg = await bot.sendLocation(
         process.env.ADMIN_CHAT_ID ?? 0,
-        rawLocation.lat,
-        rawLocation.lng,
+        rawLocation?.lat ?? 0,
+        rawLocation?.lng ?? 0,
         { live_period: parseInt('0x7FFFFFFF', 16), ...args },
       )
       await stateHandler.updateLiveLocation(
         String(bikeNumber),
         msg.message_id,
-        rawLocation.lat,
-        rawLocation.lng,
-        DateTime.fromISO(rawLocation.recordedAt),
+        rawLocation?.lat ?? 0,
+        rawLocation?.lng ?? 0,
+        DateTime.fromISO(rawLocation?.recordedAt ?? ''),
         interval,
         undefined,
       )
@@ -130,29 +130,37 @@ export const sendLiveLocation = async (
     } else {
       if (
         currState.liveLocation != null &&
-        (rawLocation.lat !== currState.liveLocation.lat ||
+        (rawLocation?.lat !== currState.liveLocation.lat ||
           rawLocation.lng !== currState.liveLocation.lng)
       ) {
-        await bot.editMessageLiveLocation(rawLocation.lat, rawLocation.lng, {
-          chat_id: process.env.ADMIN_CHAT_ID,
-          message_id: currState.liveLocation.msgIDs.admin,
-          reply_markup: liveLocationReplyMarkup,
-        })
+        await bot.editMessageLiveLocation(
+          rawLocation?.lat ?? 0,
+          rawLocation?.lng ?? 0,
+          {
+            chat_id: process.env.ADMIN_CHAT_ID,
+            message_id: currState.liveLocation.msgIDs.admin,
+            reply_markup: liveLocationReplyMarkup,
+          },
+        )
         await stateHandler.updateLiveLocation(
           String(bikeNumber),
           currState.liveLocation.msgIDs.admin,
-          rawLocation.lat,
-          rawLocation.lng,
-          DateTime.fromISO(rawLocation.recordedAt),
+          rawLocation?.lat ?? 0,
+          rawLocation?.lng ?? 0,
+          DateTime.fromISO(rawLocation?.recordedAt ?? ''),
           interval,
           currState.liveLocation.msgIDs.community ?? undefined,
         )
 
         if (currState.liveLocation.msgIDs.community != null) {
-          await bot.editMessageLiveLocation(rawLocation.lat, rawLocation.lng, {
-            chat_id: process.env.COMMUNITY_HUNT_CHAT_ID,
-            message_id: currState.liveLocation.msgIDs.community,
-          })
+          await bot.editMessageLiveLocation(
+            rawLocation?.lat ?? 0,
+            rawLocation?.lng ?? 0,
+            {
+              chat_id: process.env.COMMUNITY_HUNT_CHAT_ID,
+              message_id: currState.liveLocation.msgIDs.community,
+            },
+          )
         }
       }
     }
