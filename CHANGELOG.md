@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [1.19.0](https://gitlab.com/eselac/eselac-telegram-alert-bot/compare/v1.18.2...v1.19.0) (2026-08-04)
+
+
+### Features
+
+* add beta inspection support ([a19be65](https://gitlab.com/eselac/eselac-telegram-alert-bot/commit/a19be65a9c1d56578744f20601d6080803fa95c1))
+
+
+### Bug Fixes
+
+* improve command handling ([3853978](https://gitlab.com/eselac/eselac-telegram-alert-bot/commit/3853978764b501b633c360733e4703d678b26913))
+* keep live location tracking bound to the followed bike ([f08c95a](https://gitlab.com/eselac/eselac-telegram-alert-bot/commit/f08c95a4a2eaa082455fbc716b69d752605e74fa))
+
 ## [1.18.2](https://gitlab.com/eselac/eselac-telegram-alert-bot/compare/v1.18.1...v1.18.2) (2026-07-21)
 
 
