@@ -65,7 +65,7 @@ export const bot: TelegramBot = new TelegramBot(process.env.BOT_TOKEN ?? '', {
   polling: true,
 })
 
-bot.onText(/\/follow_bike(.*)/, async (msg, match) => {
+bot.onText(/^\/follow_bike\b(.*)/, async (msg, match) => {
   try {
     if (msg.chat.id === Number(process.env.ADMIN_CHAT_ID ?? '')) {
       const currState: State = await stateHandler.getState()
@@ -140,7 +140,7 @@ bot.onText(/\/follow_bike(.*)/, async (msg, match) => {
   }
 })
 
-bot.onText(/\/stop(.*)/, async (msg) => {
+bot.onText(/^\/stop\b(.*)/, async (msg) => {
   try {
     if (msg.chat.id === Number(process.env.ADMIN_CHAT_ID)) {
       const currState: State = await stateHandler.getState()
@@ -201,7 +201,7 @@ bot.onText(/\/stop(.*)/, async (msg) => {
   }
 })
 
-bot.onText(/\/ping(.*)/, async (msg) => {
+bot.onText(/^\/ping\b(.*)/, async (msg) => {
   try {
     if (msg.chat.id === Number(process.env.ADMIN_CHAT_ID)) {
       const currState: State = await stateHandler.getState()
@@ -304,7 +304,7 @@ bot.on('channel_post', async (msg) => {
   }
 })
 
-bot.onText(/\/repaired(.*)/, async (msg, match) => {
+bot.onText(/^\/repaired\b(.*)/, async (msg, match) => {
   try {
     if (msg.chat.id === Number(process.env.ADMIN_CHAT_ID)) {
       if (!match?.[1]?.trim().match(/^\d{4}/)) {
@@ -322,7 +322,7 @@ bot.onText(/\/repaired(.*)/, async (msg, match) => {
   }
 })
 
-bot.onText(/\/inspected(.*)/, async (msg, match) => {
+bot.onText(/^\/inspected\b(.*)/, async (msg, match) => {
   try {
     if (msg.chat.id === Number(process.env.ADMIN_CHAT_ID)) {
       if (!match?.[1]?.trim().match(/^\d{4}/)) {
@@ -340,7 +340,7 @@ bot.onText(/\/inspected(.*)/, async (msg, match) => {
   }
 })
 
-bot.onText(/\/change_code(.*)/, async (msg, match) => {
+bot.onText(/^\/change_code\b(.*)/, async (msg, match) => {
   try {
     if (msg.chat.id === Number(process.env.ADMIN_CHAT_ID)) {
       const args = match?.[1]?.trim().split(/\s+/)
@@ -359,7 +359,7 @@ bot.onText(/\/change_code(.*)/, async (msg, match) => {
   }
 })
 
-bot.onText(/\/get_code(.*)/, async (msg, match) => {
+bot.onText(/^\/get_code\b(.*)/, async (msg, match) => {
   try {
     if (msg.chat.id === Number(process.env.ADMIN_CHAT_ID)) {
       if (!match?.[1]?.trim().match(/^\d{4}/)) {
@@ -377,7 +377,7 @@ bot.onText(/\/get_code(.*)/, async (msg, match) => {
   }
 })
 
-bot.onText(/\/get_todos(.*)/, async (msg) => {
+bot.onText(/^\/get_todos\b(.*)/, async (msg) => {
   try {
     // only in Chat, not Channel
     if (msg.chat.id === Number(process.env.ADMIN_CHAT_ID)) {
@@ -409,7 +409,7 @@ bot.onText(/\/get_todos(.*)/, async (msg) => {
   }
 })
 
-bot.onText(/\/subscribe(.*)/, async (msg, match) => {
+bot.onText(/^\/subscribe\b(.*)/, async (msg, match) => {
   try {
     if (msg.chat.id === Number(process.env.ADMIN_CHAT_ID)) {
       const bikeIDMatch = match?.[1]?.trim().match(/^\d{4}/)
@@ -465,7 +465,7 @@ bot.onText(/\/subscribe(.*)/, async (msg, match) => {
   }
 })
 
-bot.onText(/\/unsubscribe(.*)/, async (msg, match) => {
+bot.onText(/^\/unsubscribe\b(.*)/, async (msg, match) => {
   try {
     if (msg.chat.id === Number(process.env.ADMIN_CHAT_ID)) {
       const bikeIDMatch = match?.[1]?.trim().match(/^\d{4}/)
@@ -500,7 +500,7 @@ bot.onText(/\/unsubscribe(.*)/, async (msg, match) => {
   }
 })
 
-bot.onText(/\/rent(.*)/, async (msg, match) => {
+bot.onText(/^\/rent\b(.*)/, async (msg, match) => {
   try {
     if (msg.chat.id === Number(process.env.ADMIN_CHAT_ID)) {
       if (!match?.[1]?.trim().match(/^\d{4}/)) {
@@ -518,7 +518,7 @@ bot.onText(/\/rent(.*)/, async (msg, match) => {
   }
 })
 
-bot.onText(/\/finish_rent(.*)/, async (msg, match) => {
+bot.onText(/^\/finish_rent\b(.*)/, async (msg, match) => {
   try {
     if (msg.chat.id === Number(process.env.ADMIN_CHAT_ID)) {
       if (!match?.[1]?.trim().match(/^\d{4}/)) {
@@ -536,7 +536,7 @@ bot.onText(/\/finish_rent(.*)/, async (msg, match) => {
   }
 })
 
-bot.onText(/\/mute(.*)/, async (msg, match) => {
+bot.onText(/^\/mute\b(.*)/, async (msg, match) => {
   try {
     if (msg.chat.id === Number(process.env.ADMIN_CHAT_ID ?? '')) {
       const bikeIDMatch = match?.[1]?.trim().match(/^\d{4}/)
@@ -587,7 +587,7 @@ bot.onText(/\/mute(.*)/, async (msg, match) => {
   }
 })
 
-bot.onText(/\/unmute(.*)/, async (msg, match) => {
+bot.onText(/^\/unmute\b(.*)/, async (msg, match) => {
   try {
     if (msg.chat.id === Number(process.env.ADMIN_CHAT_ID ?? '')) {
       const bikeIDMatch = match?.[1]?.trim().match(/^\d{4}/)
@@ -638,7 +638,7 @@ bot.onText(/\/unmute(.*)/, async (msg, match) => {
   }
 })
 
-bot.onText(/\/get_state(.*)/, async (msg) => {
+bot.onText(/^\/get_state\b(.*)/, async (msg) => {
   try {
     if (msg.chat.id === Number(process.env.ADMIN_CHAT_ID)) {
       const currState: State = await stateHandler.getState()
