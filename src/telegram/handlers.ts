@@ -14,7 +14,7 @@ import {
   setOption,
   updateWikiDocument,
 } from '../api/wikiApi.js'
-import { getBikeOrUndefinedBeta } from '../beta.js'
+import { getBikeOrUndefinedBeta, setBikeAttributesBeta } from '../beta.js'
 import { bot } from '../commands.js'
 import { StateHandler } from '../state.js'
 import { replyAndDelete } from './helpers.js'
@@ -296,6 +296,24 @@ export const handleBikeEvent = async (
       return
     }
 
+    if (event === 'inspection') {
+      const newBetaValue = DateTime.fromFormat(newValue, 'dd.MM.yyyy').toFormat(
+        'yyyy-LL-dd',
+      )
+      if (
+        !(await setBikeAttributesBeta(
+          bike.bike_number,
+          msg.from?.username ?? msg.from?.first_name ?? '',
+          { last_inspection: newBetaValue },
+        ))
+      ) {
+        await replyAndDelete(
+          chatID,
+          `There was an error while trying to update Bike ${bike.bike_number}.`,
+          msg.message_id,
+        )
+      }
+    }
     const baseurl: string = bike.wiki_link.split('//')[1].split('/')[0]
     const bikeDocs = await fetchWikiDocumentList(
       baseurl,

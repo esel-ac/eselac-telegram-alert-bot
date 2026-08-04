@@ -72,8 +72,68 @@ export const fetchBikesBeta = async (
   } catch (err) {
     logger.error(
       { err },
-      'Network or parsing error while fetching bikes (BETA)',
+      'Request or parsing error while fetching bikes (BETA)',
     )
+    throw err
+  }
+}
+
+export const setBikeAttributesBeta = async (
+  bikeNumber: string,
+  fromUser: string,
+  attributes: object,
+): Promise<boolean> => {
+  try {
+    await setAttributesBeta(
+      process.env.BETA_ENDPOINT ?? '',
+      process.env.BETA_ENDPOINT_WEBHOOK_SECRET ?? '',
+      bikeNumber,
+      attributes,
+      fromUser,
+    )
+  } catch (err) {
+    logger.error({ err, bikeNumber }, 'Failed to set bike attributes (BETA)')
+    return false
+  }
+
+  return true
+}
+
+const setAttributesBeta = async (
+  endpoint: string,
+  secret: string,
+  bikeNumber: string,
+  attributes: object,
+  fromUser: string,
+): Promise<void> => {
+  try {
+    const path = '/api/v1/admin/bike/set_attributes'
+    const timestamp = DateTime.now().setZone('UTC').toSeconds()
+    const body = { attributes, bikeNumber, user: fromUser }
+    const signature = constructSignature(
+      secret,
+      `${timestamp}\nPOST\n${path}\n${JSON.stringify(body)}`,
+    )
+
+    const response: Response = await fetch(endpoint + path, {
+      method: 'POST',
+      headers: {
+        'X-Hub-Signature-256': signature,
+        'X-Hub-Timestamp': timestamp.toString(),
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(body),
+    })
+
+    if (!response.ok) {
+      logger.error(
+        { status: response.status, statusText: response.statusText },
+        'Error while setting bike attributes',
+      )
+      throw new Error(response.statusText)
+    }
+  } catch (err) {
+    logger.error({ err }, 'Request error while setting bike attributes (BETA)')
     throw err
   }
 }
