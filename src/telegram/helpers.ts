@@ -8,13 +8,25 @@ import {
 import { logger } from '../api/logger.js'
 import { BikeResponseBeta, fetchBikesBeta } from '../beta.js'
 import { bot } from '../commands.js'
-import { StateHandler } from '../state.js'
+import { stateHandler } from '../state.js'
 import { State } from '../types.js'
 
 Settings.defaultZone = 'Europe/Berlin'
 Settings.defaultLocale = 'de-DE'
 
-const stateHandler = new StateHandler()
+let liveLocationTimer: NodeJS.Timeout | null = null
+
+export const startLiveLocationTimer = (bikeNumber: number): void => {
+  stopLiveLocationTimer()
+  liveLocationTimer = setInterval(sendLiveLocation, 60 * 1000, bikeNumber)
+}
+
+export const stopLiveLocationTimer = (): void => {
+  if (liveLocationTimer != null) {
+    clearInterval(liveLocationTimer)
+    liveLocationTimer = null
+  }
+}
 
 export const sendMessage = async (
   id: ChatId,
@@ -67,9 +79,8 @@ export const sendMessage = async (
 export const sendLiveLocation = async (
   bikeNumber: number,
   start = false,
-  interval?: number,
   args?: Record<string, unknown>,
-): Promise<void> => {
+): Promise<boolean> => {
   try {
     const bikes: BikeResponseBeta[] = await fetchBikesBeta(
       process.env.BETA_ENDPOINT ?? '',
@@ -80,7 +91,7 @@ export const sendLiveLocation = async (
     )
     const currState: State = await stateHandler.getState()
 
-    if (bike == undefined) return
+    if (bike == undefined) return false
 
     const rawLocation = bike.tracker.rawLocation
 
@@ -108,64 +119,65 @@ export const sendLiveLocation = async (
           ],
         }
 
-    if (start && interval !== undefined) {
+    if (start) {
       const msg = await bot.sendLocation(
         process.env.ADMIN_CHAT_ID ?? 0,
         rawLocation?.lat ?? 0,
         rawLocation?.lng ?? 0,
         { live_period: parseInt('0x7FFFFFFF', 16), ...args },
       )
-      await stateHandler.updateLiveLocation(
+      await stateHandler.startLiveLocation(
         String(bikeNumber),
         msg.message_id,
         rawLocation?.lat ?? 0,
         rawLocation?.lng ?? 0,
         DateTime.fromISO(rawLocation?.recordedAt ?? ''),
-        interval,
-        undefined,
       )
       await bot.pinChatMessage(process.env.ADMIN_CHAT_ID ?? 0, msg.message_id, {
         disable_notification: true,
       })
-    } else {
-      if (
-        currState.liveLocation != null &&
-        (rawLocation?.lat !== currState.liveLocation.lat ||
-          rawLocation.lng !== currState.liveLocation.lng)
-      ) {
+      return true
+    }
+
+    // A previous tracking run may still have calls in flight; those must not
+    // write this bike's position into the message of another bike.
+    if (currState.liveLocation?.bikeNumber !== String(bikeNumber)) return false
+
+    if (
+      rawLocation?.lat !== currState.liveLocation.lat ||
+      rawLocation.lng !== currState.liveLocation.lng
+    ) {
+      await bot.editMessageLiveLocation(
+        rawLocation?.lat ?? 0,
+        rawLocation?.lng ?? 0,
+        {
+          chat_id: process.env.ADMIN_CHAT_ID,
+          message_id: currState.liveLocation.msgIDs.admin,
+          reply_markup: liveLocationReplyMarkup,
+        },
+      )
+      await stateHandler.updateLiveLocation(
+        String(bikeNumber),
+        rawLocation?.lat ?? 0,
+        rawLocation?.lng ?? 0,
+        DateTime.fromISO(rawLocation?.recordedAt ?? ''),
+      )
+
+      if (currState.liveLocation.msgIDs.community != null) {
         await bot.editMessageLiveLocation(
           rawLocation?.lat ?? 0,
           rawLocation?.lng ?? 0,
           {
-            chat_id: process.env.ADMIN_CHAT_ID,
-            message_id: currState.liveLocation.msgIDs.admin,
-            reply_markup: liveLocationReplyMarkup,
+            chat_id: process.env.COMMUNITY_HUNT_CHAT_ID,
+            message_id: currState.liveLocation.msgIDs.community,
           },
         )
-        await stateHandler.updateLiveLocation(
-          String(bikeNumber),
-          currState.liveLocation.msgIDs.admin,
-          rawLocation?.lat ?? 0,
-          rawLocation?.lng ?? 0,
-          DateTime.fromISO(rawLocation?.recordedAt ?? ''),
-          interval,
-          currState.liveLocation.msgIDs.community ?? undefined,
-        )
-
-        if (currState.liveLocation.msgIDs.community != null) {
-          await bot.editMessageLiveLocation(
-            rawLocation?.lat ?? 0,
-            rawLocation?.lng ?? 0,
-            {
-              chat_id: process.env.COMMUNITY_HUNT_CHAT_ID,
-              message_id: currState.liveLocation.msgIDs.community,
-            },
-          )
-        }
       }
     }
+    return true
   } catch (err) {
     logger.error({ err, bikeNumber }, 'Error while updating live location')
+    return false
   }
 }
 

@@ -5,12 +5,14 @@ import { getBikeOrUndefined } from './api/eselApi.js'
 import { logger } from './api/logger.js'
 import { fetchWikiDocumentList } from './api/wikiApi.js'
 import { BikeResponseBeta, getBikeOrUndefinedBeta } from './beta.js'
-import { StateHandler } from './state.js'
+import { stateHandler } from './state.js'
 import { handleAPIEvent, handleBikeEvent } from './telegram/handlers.js'
 import {
   replyAndDelete,
   sendLiveLocation,
   sendMessage,
+  startLiveLocationTimer,
+  stopLiveLocationTimer,
 } from './telegram/helpers.js'
 import {
   BikeResponse,
@@ -62,7 +64,6 @@ if (missingVariables.length > 0) {
 export const bot: TelegramBot = new TelegramBot(process.env.BOT_TOKEN ?? '', {
   polling: true,
 })
-const stateHandler: StateHandler = new StateHandler()
 
 bot.onText(/\/follow_bike(.*)/, async (msg, match) => {
   try {
@@ -97,20 +98,9 @@ bot.onText(/\/follow_bike(.*)/, async (msg, match) => {
           `Bike with number ${bikeID} not found.`,
         )
       } else {
-        await sendMessage(
-          process.env.ADMIN_CHAT_ID ?? '',
-          `Sending of live locations for bike ${bikeID} started\\. Send /stop to stop\\. Tracker MAC address: \`${bike.tracker.macAddress}\``,
-          { parse_mode: 'MarkdownV2' },
-        )
-
-        const interval = Number(
-          setInterval(sendLiveLocation, 60 * 1000, Number(bikeID)),
-        )
-
-        await sendLiveLocation(
+        const started = await sendLiveLocation(
           Number(bikeID),
           true,
-          interval,
           Number(process.env.COMMUNITY_HUNT) === 1 ?
             {
               reply_markup: {
@@ -125,6 +115,22 @@ bot.onText(/\/follow_bike(.*)/, async (msg, match) => {
               },
             }
           : {},
+        )
+
+        if (!started) {
+          await sendMessage(
+            process.env.ADMIN_CHAT_ID ?? '',
+            `Could not start sending live locations for bike ${bikeID}.`,
+          )
+          return
+        }
+
+        startLiveLocationTimer(Number(bikeID))
+
+        await sendMessage(
+          process.env.ADMIN_CHAT_ID ?? '',
+          `Sending of live locations for bike ${bikeID} started\\. Send /stop to stop\\. Tracker MAC address: \`${bike.tracker.macAddress}\``,
+          { parse_mode: 'MarkdownV2' },
         )
         logger.info({ bikeID }, 'Started following bike')
       }
@@ -145,32 +151,43 @@ bot.onText(/\/stop(.*)/, async (msg) => {
           'There is no Live Location running.',
         )
       } else {
-        await bot.stopMessageLiveLocation({
-          chat_id: process.env.ADMIN_CHAT_ID,
-          message_id: currState.liveLocation.msgIDs.admin,
-        })
-
-        await bot.unpinChatMessage(process.env.ADMIN_CHAT_ID ?? '', {
-          message_id: currState.liveLocation.msgIDs.admin,
-        })
-
-        if (
-          Number(process.env.COMMUNITY_HUNT) === 1 &&
-          currState.liveLocation.msgIDs.community != null
-        ) {
-          await bot.stopMessageLiveLocation({
-            chat_id: process.env.COMMUNITY_HUNT_CHAT_ID,
-            message_id: currState.liveLocation.msgIDs.community,
-          })
-
-          await bot.unpinChatMessage(process.env.COMMUNITY_HUNT_CHAT_ID ?? '', {
-            message_id: currState.liveLocation.msgIDs.community,
-          })
-        }
-
-        clearInterval(currState.liveLocation.intervalID)
-
+        // Tear down tracking first: a failing Telegram call must not leave the
+        // timer running or the state pointing at a dead live location.
+        stopLiveLocationTimer()
         await stateHandler.stopLiveLocation()
+
+        try {
+          await bot.stopMessageLiveLocation({
+            chat_id: process.env.ADMIN_CHAT_ID,
+            message_id: currState.liveLocation.msgIDs.admin,
+          })
+
+          await bot.unpinChatMessage(process.env.ADMIN_CHAT_ID ?? '', {
+            message_id: currState.liveLocation.msgIDs.admin,
+          })
+
+          if (
+            Number(process.env.COMMUNITY_HUNT) === 1 &&
+            currState.liveLocation.msgIDs.community != null
+          ) {
+            await bot.stopMessageLiveLocation({
+              chat_id: process.env.COMMUNITY_HUNT_CHAT_ID,
+              message_id: currState.liveLocation.msgIDs.community,
+            })
+
+            await bot.unpinChatMessage(
+              process.env.COMMUNITY_HUNT_CHAT_ID ?? '',
+              { message_id: currState.liveLocation.msgIDs.community },
+            )
+          }
+        } catch (err) {
+          logger.error({ err }, 'Failed to clean up live location messages')
+          await sendMessage(
+            process.env.ADMIN_CHAT_ID ?? '',
+            'Live Location stopped, but the message could not be closed or unpinned. Please check it manually.',
+          )
+          return
+        }
 
         await sendMessage(
           process.env.ADMIN_CHAT_ID ?? '',
@@ -793,15 +810,7 @@ bot.on('callback_query', async (query) => {
         },
       )
 
-      await stateHandler.updateLiveLocation(
-        currState.liveLocation?.bikeNumber ?? '',
-        currState.liveLocation?.msgIDs.admin ?? 0,
-        currState.liveLocation?.lat ?? 0,
-        currState.liveLocation?.lng ?? 0,
-        currState.liveLocation?.time ?? DateTime.now(),
-        currState.liveLocation?.intervalID ?? null,
-        communityMsg.message_id,
-      )
+      await stateHandler.setCommunityMessage(communityMsg.message_id)
 
       await bot.pinChatMessage(
         process.env.COMMUNITY_HUNT_CHAT_ID ?? 0,
@@ -828,15 +837,7 @@ bot.on('callback_query', async (query) => {
         message_id: currState.liveLocation?.msgIDs.community ?? undefined,
       })
 
-      await stateHandler.updateLiveLocation(
-        currState.liveLocation?.bikeNumber ?? '',
-        currState.liveLocation?.msgIDs.admin ?? 0,
-        currState.liveLocation?.lat ?? 0,
-        currState.liveLocation?.lng ?? 0,
-        currState.liveLocation?.time ?? DateTime.now(),
-        currState.liveLocation?.intervalID ?? null,
-        undefined,
-      )
+      await stateHandler.setCommunityMessage(null)
       logger.info('Community hunt ended successfully')
     }
   } catch (err) {

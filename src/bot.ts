@@ -6,8 +6,12 @@ import { logger } from './api/logger.js'
 import { fetchWikiDocument, getOption } from './api/wikiApi.js'
 import { BikeResponseBeta, fetchBikesBeta } from './beta.js'
 import { bot } from './commands.js'
-import { StateHandler } from './state.js'
-import { sendLiveLocation, sendMessage } from './telegram/helpers.js'
+import { stateHandler } from './state.js'
+import {
+  sendLiveLocation,
+  sendMessage,
+  startLiveLocationTimer,
+} from './telegram/helpers.js'
 import {
   BikeResponse,
   BikeSubscription,
@@ -29,7 +33,6 @@ const parser: Parser = new Parser({
 })
 
 let lastUpdate: DateTime = DateTime.now()
-const stateHandler: StateHandler = new StateHandler()
 
 const doUpdate = async () => {
   try {
@@ -344,11 +347,9 @@ await stateHandler.getState()
 const activeLiveLocation = await stateHandler.getLiveLocation()
 if (activeLiveLocation !== null) {
   const bikeNumber = Number(activeLiveLocation.bikeNumber)
-  const interval = Number(
-    setInterval(sendLiveLocation, 60 * 1000, bikeNumber, false, undefined),
-  )
 
-  await sendLiveLocation(bikeNumber, false, interval)
+  startLiveLocationTimer(bikeNumber)
+  await sendLiveLocation(bikeNumber)
 }
 
 bot.on('polling_error', (err) => {

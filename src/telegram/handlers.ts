@@ -16,13 +16,11 @@ import {
 } from '../api/wikiApi.js'
 import { getBikeOrUndefinedBeta, setBikeAttributesBeta } from '../beta.js'
 import { bot } from '../commands.js'
-import { StateHandler } from '../state.js'
+import { stateHandler } from '../state.js'
 import { replyAndDelete } from './helpers.js'
 
 Settings.defaultZone = 'Europe/Berlin'
 Settings.defaultLocale = 'de-DE'
-
-const stateHandler = new StateHandler()
 
 const getSenderName = async (
   chatID: string | number,

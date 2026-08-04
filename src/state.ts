@@ -164,26 +164,55 @@ export class StateHandler {
     return currState.liveLocation
   }
 
-  public updateLiveLocation = async (
+  public startLiveLocation = async (
     bikeNumber: string,
     msgID: number,
     lat: number,
     lng: number,
     time: DateTime,
-    intervalID: number | null = null,
-    communityMsgID?: number,
   ): Promise<void> => {
     await this.queueUpdate((currState) => ({
       ...currState,
       liveLocation: {
         bikeNumber,
-        msgIDs: { admin: msgID, community: communityMsgID ?? null },
+        msgIDs: { admin: msgID, community: null },
         lat,
         lng,
         time,
-        intervalID: intervalID ?? currState.liveLocation?.intervalID ?? 0,
       },
     }))
+  }
+
+  // Only writes while the given bike is still the tracked one, so a late
+  // update from a previous tracking run cannot overwrite the current one.
+  public updateLiveLocation = async (
+    bikeNumber: string,
+    lat: number,
+    lng: number,
+    time: DateTime,
+  ): Promise<void> => {
+    await this.queueUpdate((currState) =>
+      currState.liveLocation?.bikeNumber !== bikeNumber ?
+        currState
+      : {
+          ...currState,
+          liveLocation: { ...currState.liveLocation, lat, lng, time },
+        },
+    )
+  }
+
+  public setCommunityMessage = async (msgID: number | null): Promise<void> => {
+    await this.queueUpdate((currState) =>
+      currState.liveLocation == null ?
+        currState
+      : {
+          ...currState,
+          liveLocation: {
+            ...currState.liveLocation,
+            msgIDs: { ...currState.liveLocation.msgIDs, community: msgID },
+          },
+        },
+    )
   }
 
   public muteBike = async (bikeNumber: string): Promise<void> => {
@@ -206,3 +235,7 @@ export class StateHandler {
     return (await this.getState()).mutedBikes.includes(bikeNumber)
   }
 }
+
+// Shared instance: separate instances have separate update queues and would
+// clobber each other's writes to the state file.
+export const stateHandler = new StateHandler()
