@@ -25,7 +25,7 @@ interface LockTypeResponse {
   form_factor: string
 }
 
-interface LockResponse {
+export interface LockResponse {
   pk: number
   unlock_key: string
   lock_type: LockTypeResponse
@@ -70,6 +70,10 @@ export interface DocumentDataResponse {
 
 export interface DocumentResponse {
   data: DocumentDataResponse | null
+}
+
+export interface SuccessResponse {
+  success: boolean
 }
 
 export interface LockFromBikeNumberResponse {

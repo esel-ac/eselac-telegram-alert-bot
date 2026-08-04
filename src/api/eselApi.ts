@@ -1,180 +1,71 @@
 import { DateTime } from 'luxon'
+import { ENDPOINT, ESEL_TOKEN } from '../config.js'
 import {
   BikeResponse,
   LockFromBikeNumberResponse,
   RentStartResponse,
+  SuccessResponse,
   UnlockResponse,
 } from '../types.js'
 import { logger } from './logger.js'
+import { requestJson } from './http.js'
 
 let bikeCache: { bikes: BikeResponse[]; timestamp: DateTime } | null = null
 const CACHE_DURATION_SECONDS = 30
 
-export const fetchBikes = async (
-  endpoint: string,
-  token: string,
-): Promise<BikeResponse[]> => {
-  try {
-    const response: Response = await fetch(endpoint + 'maintenance/mapdata', {
-      headers: {
-        Authorization: 'Token ' + token,
-        Accept: 'application/json',
-      },
-    })
+const eselRequest = async <T>(
+  url: string,
+  description: string,
+  options: { method?: string; body?: object; expectedStatus?: number } = {},
+): Promise<T> =>
+  requestJson<T>(url, description, {
+    method: options.body === undefined ? 'GET' : 'POST',
+    headers: { Authorization: 'Token ' + ESEL_TOKEN },
+    ...options,
+  })
 
-    if (response.ok && response.status === 200) {
-      return (await response.json()) as BikeResponse[]
-    } else {
-      logger.error(
-        { statusText: response.statusText },
-        'Error while querying bikes',
-      )
-      throw new Error(response.statusText)
-    }
-  } catch (err) {
-    logger.error({ err }, 'Network or parsing error while fetching bikes')
-    throw err
-  }
-}
+export const fetchBikes = async (): Promise<BikeResponse[]> =>
+  eselRequest<BikeResponse[]>(
+    ENDPOINT + 'maintenance/mapdata',
+    'querying bikes',
+  )
 
 export const fetchLock = async (
-  endpoint: string,
-  token: string,
   bikeNr: string,
-): Promise<LockFromBikeNumberResponse> => {
-  try {
-    const response: Response = await fetch(
-      endpoint + 'lock/get_lock_from_bike_number',
-      {
-        method: 'POST',
-        headers: {
-          Authorization: 'Token ' + token,
-          'Content-Type': 'application/json',
-          Accept: 'application/json',
-        },
-        body: JSON.stringify({ bike_number: bikeNr }),
-      },
-    )
-    if (response.ok && response.status === 200)
-      return (await response.json()) as LockFromBikeNumberResponse
-    logger.error(
-      { statusText: response.statusText },
-      'Error while fetching Lock from Bike number',
-    )
-    throw new Error(response.statusText)
-  } catch (err) {
-    logger.error({ err }, 'Network or parsing error while fetching lock')
-    throw err
-  }
-}
+): Promise<LockFromBikeNumberResponse> =>
+  eselRequest<LockFromBikeNumberResponse>(
+    ENDPOINT + 'lock/get_lock_from_bike_number',
+    'fetching Lock from Bike number',
+    { body: { bike_number: bikeNr } },
+  )
 
 export const changeLockCode = async (
-  endpoint: string,
-  token: string,
   code: string,
   lockID: number,
-): Promise<{ success: boolean }> => {
-  try {
-    const response: Response = await fetch(
-      endpoint + 'lock/' + lockID + '/change_code',
-      {
-        method: 'POST',
-        headers: {
-          Authorization: 'Token ' + token,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ code }),
-      },
-    )
-    if (response.ok && response.status === 200)
-      return (await response.json()) as { success: boolean }
-    logger.error(
-      { statusText: response.statusText },
-      'Error while changing Lock code',
-    )
-    throw new Error(response.statusText)
-  } catch (err) {
-    logger.error({ err }, 'Network or parsing error while changing lock code')
-    throw err
-  }
-}
+): Promise<SuccessResponse> =>
+  eselRequest<SuccessResponse>(
+    ENDPOINT + 'lock/' + lockID + '/change_code',
+    'changing Lock code',
+    { body: { code } },
+  )
 
 export const startRent = async (
-  endpoint: string,
-  token: string,
   bikeNumber: string,
-): Promise<RentStartResponse | null> => {
-  try {
-    const response: Response = await fetch(endpoint + 'rent_admin', {
-      method: 'POST',
-      headers: {
-        Authorization: 'Token ' + token,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ bike: bikeNumber }),
-    })
-    if (response.ok && response.status === 201)
-      return (await response.json()) as RentStartResponse
-    logger.error(
-      { statusText: response.statusText, body: await response.text() },
-      'Error while starting rent',
-    )
-    throw new Error(response.statusText)
-  } catch (err) {
-    logger.error({ err }, 'Network or parsing error while starting rent')
-    throw err
-  }
-}
+): Promise<RentStartResponse | null> =>
+  eselRequest<RentStartResponse>(ENDPOINT + 'rent_admin', 'starting rent', {
+    body: { bike: bikeNumber },
+    expectedStatus: 201,
+  })
 
 export const unlock = async (
   unlockUrl: string,
-  token: string,
-): Promise<UnlockResponse | null> => {
-  try {
-    const response: Response = await fetch(unlockUrl, {
-      method: 'POST',
-      headers: {
-        Authorization: 'Token ' + token,
-        'Content-Type': 'application/json',
-      },
-    })
-    if (response.ok && response.status === 200)
-      return (await response.json()) as UnlockResponse
-    logger.error(
-      { statusText: response.statusText },
-      'Error while unlocking bike',
-    )
-    throw new Error(response.statusText)
-  } catch (err) {
-    logger.error({ err }, 'Network or parsing error while unlocking bike')
-    throw err
-  }
-}
+): Promise<UnlockResponse | null> =>
+  eselRequest<UnlockResponse>(unlockUrl, 'unlocking bike', { method: 'POST' })
 
 export const finishRent = async (
   finishUrl: string,
-  token: string,
-): Promise<{ success: boolean } | null> => {
-  try {
-    const response: Response = await fetch(finishUrl, {
-      method: 'POST',
-      headers: {
-        Authorization: 'Token ' + token,
-        'Content-Type': 'application/json',
-      },
-    })
-    if (response.ok && response.status === 200)
-      return (await response.json()) as { success: boolean }
-    logger.error(
-      { statusText: response.statusText },
-      'Error while finishing rent',
-    )
-    throw new Error(response.statusText)
-  } catch (err) {
-    logger.error({ err }, 'Network or parsing error while finishing rent')
-    throw err
-  }
-}
+): Promise<SuccessResponse | null> =>
+  eselRequest<SuccessResponse>(finishUrl, 'finishing rent', { method: 'POST' })
 
 export const getBikeOrUndefined = async (
   bikeNumber: string,
@@ -186,11 +77,7 @@ export const getBikeOrUndefined = async (
       !bikeCache ||
       now.diff(bikeCache.timestamp, 'seconds').seconds > CACHE_DURATION_SECONDS
     ) {
-      const bikes = await fetchBikes(
-        process.env.ENDPOINT ?? '',
-        process.env.ESEL_TOKEN ?? '',
-      )
-      bikeCache = { bikes, timestamp: now }
+      bikeCache = { bikes: await fetchBikes(), timestamp: now }
     }
 
     return bikeCache.bikes.find((bike) => bike.bike_number === bikeNumber)

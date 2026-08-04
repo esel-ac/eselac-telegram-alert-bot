@@ -1,4 +1,4 @@
-import { DateTime, Settings } from 'luxon'
+import { DateTime } from 'luxon'
 import {
   ChatId,
   InlineKeyboardMarkup,
@@ -8,13 +8,31 @@ import {
 import { logger } from '../api/logger.js'
 import { BikeResponseBeta, fetchBikesBeta } from '../beta.js'
 import { bot } from '../commands.js'
+import {
+  ADMIN_CHAT_ID,
+  ADMIN_ANNOUNCEMENTS_CHANNEL_ID,
+  COMMUNITY_HUNT_CHAT_ID,
+} from '../config.js'
 import { stateHandler } from '../state.js'
 import { State } from '../types.js'
 
-Settings.defaultZone = 'Europe/Berlin'
-Settings.defaultLocale = 'de-DE'
+const TELEGRAM_MAX_MESSAGE_LENGTH = 4095
 
 let liveLocationTimer: NodeJS.Timeout | null = null
+
+export const sleep = async (ms: number): Promise<void> => {
+  await new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+export const huntKeyboard = (state: 'start' | 'end'): InlineKeyboardMarkup => ({
+  inline_keyboard: [
+    [
+      state === 'start' ?
+        { text: 'Start Community Hunt', callback_data: 'start_hunt' }
+      : { text: 'End Community Hunt', callback_data: 'end_hunt' },
+    ],
+  ],
+})
 
 export const startLiveLocationTimer = (bikeNumber: number): void => {
   stopLiveLocationTimer()
@@ -28,46 +46,43 @@ export const stopLiveLocationTimer = (): void => {
   }
 }
 
+const splitIntoMessages = (msg: string): string[] => {
+  if (msg.length <= TELEGRAM_MAX_MESSAGE_LENGTH) return [msg]
+
+  const isCodeBlock = msg.includes('```')
+  const messages: string[] = []
+  let message = ''
+
+  for (const line of msg.split('\n').map((l) => `${l}\n`)) {
+    const limit =
+      isCodeBlock ?
+        TELEGRAM_MAX_MESSAGE_LENGTH - 3
+      : TELEGRAM_MAX_MESSAGE_LENGTH
+
+    if (message.length + line.length > limit) {
+      messages.push(isCodeBlock ? message + '```' : message)
+      message = isCodeBlock ? '```markdown\n' + line : line
+    } else {
+      message += line
+    }
+  }
+  messages.push(message)
+
+  return messages
+}
+
 export const sendMessage = async (
   id: ChatId,
   msg: string,
   args: Omit<SendMessageParams, 'chat_id' | 'text'> = {},
 ): Promise<(Message | null)[]> => {
-  const splitMessage: string[] = msg.split('\n').map((l) => `${l}\n`)
-  const messages: string[] = []
-
-  if (msg.length > 4095) {
-    let message = ''
-    for (const line of splitMessage) {
-      if (msg.includes('```')) {
-        if (message.length + 3 + line.length > 4095) {
-          messages.push(message + '```')
-          message = '```markdown\n' + line
-        } else {
-          message += line
-        }
-      } else {
-        if (message.length + line.length > 4095) {
-          messages.push(message)
-          message = line
-        } else {
-          message += line
-        }
-      }
-    }
-    messages.push(message)
-  } else {
-    messages.push(msg)
-  }
+  const messages: string[] = splitIntoMessages(msg)
 
   try {
     let first: Message | null = null
     for (const message of messages) {
-      if (messages.indexOf(message) === 0) {
-        first = await bot.sendMessage(id, message, args)
-      } else {
-        await bot.sendMessage(id, message, args)
-      }
+      const sent = await bot.sendMessage(id, message, args)
+      first ??= sent
     }
     return [first]
   } catch (err) {
@@ -82,10 +97,7 @@ export const sendLiveLocation = async (
   args?: Record<string, unknown>,
 ): Promise<boolean> => {
   try {
-    const bikes: BikeResponseBeta[] = await fetchBikesBeta(
-      process.env.BETA_ENDPOINT ?? '',
-      process.env.BETA_ENDPOINT_WEBHOOK_SECRET ?? '',
-    )
+    const bikes: BikeResponseBeta[] = await fetchBikesBeta()
     const bike: BikeResponseBeta | undefined = bikes.find(
       (bike) => Number(bike.bikeNumber) === bikeNumber,
     )
@@ -95,33 +107,9 @@ export const sendLiveLocation = async (
 
     const rawLocation = bike.tracker.rawLocation
 
-    // We need this, otherwise the markup gets lost on edit
-    const liveLocationReplyMarkup: InlineKeyboardMarkup =
-      currState.liveLocation?.msgIDs.community != null ?
-        {
-          inline_keyboard: [
-            [
-              {
-                text: 'End Community Hunt',
-                callback_data: 'end_hunt',
-              },
-            ],
-          ],
-        }
-      : {
-          inline_keyboard: [
-            [
-              {
-                text: 'Start Community Hunt',
-                callback_data: 'start_hunt',
-              },
-            ],
-          ],
-        }
-
     if (start) {
       const msg = await bot.sendLocation(
-        process.env.ADMIN_CHAT_ID ?? 0,
+        ADMIN_CHAT_ID,
         rawLocation?.lat ?? 0,
         rawLocation?.lng ?? 0,
         { live_period: parseInt('0x7FFFFFFF', 16), ...args },
@@ -133,7 +121,7 @@ export const sendLiveLocation = async (
         rawLocation?.lng ?? 0,
         DateTime.fromISO(rawLocation?.recordedAt ?? ''),
       )
-      await bot.pinChatMessage(process.env.ADMIN_CHAT_ID ?? 0, msg.message_id, {
+      await bot.pinChatMessage(ADMIN_CHAT_ID, msg.message_id, {
         disable_notification: true,
       })
       return true
@@ -151,9 +139,12 @@ export const sendLiveLocation = async (
         rawLocation?.lat ?? 0,
         rawLocation?.lng ?? 0,
         {
-          chat_id: process.env.ADMIN_CHAT_ID,
+          chat_id: ADMIN_CHAT_ID,
           message_id: currState.liveLocation.msgIDs.admin,
-          reply_markup: liveLocationReplyMarkup,
+          // We need this, otherwise the markup gets lost on edit
+          reply_markup: huntKeyboard(
+            currState.liveLocation.msgIDs.community != null ? 'end' : 'start',
+          ),
         },
       )
       await stateHandler.updateLiveLocation(
@@ -168,7 +159,7 @@ export const sendLiveLocation = async (
           rawLocation?.lat ?? 0,
           rawLocation?.lng ?? 0,
           {
-            chat_id: process.env.COMMUNITY_HUNT_CHAT_ID,
+            chat_id: COMMUNITY_HUNT_CHAT_ID,
             message_id: currState.liveLocation.msgIDs.community,
           },
         )
@@ -181,6 +172,18 @@ export const sendLiveLocation = async (
   }
 }
 
+const deleteMessage = async (
+  chatID: ChatId,
+  msgID: number,
+  context: string,
+): Promise<void> => {
+  try {
+    await bot.deleteMessage(chatID, msgID)
+  } catch (err) {
+    logger.debug({ err, msgID }, `Failed to delete ${context}`)
+  }
+}
+
 export const replyAndDelete = async (
   chatID: ChatId,
   text: string,
@@ -190,34 +193,20 @@ export const replyAndDelete = async (
   const sentMsgs = await sendMessage(chatID, text)
   const sentMsg = sentMsgs[0]
 
-  await new Promise((resolve) => setTimeout(resolve, 3000))
+  await sleep(3000)
 
   if (msgIDToAck != null) {
-    try {
-      await bot.deleteMessage(chatID, msgIDToAck)
-    } catch (err) {
-      logger.debug({ err, msgIDToAck }, 'Failed to delete acknowledged message')
-    }
+    await deleteMessage(chatID, msgIDToAck, 'acknowledged message')
   }
 
   if (sentMsg != null) {
-    try {
-      await bot.deleteMessage(chatID, sentMsg.message_id)
-    } catch (err) {
-      logger.debug(
-        { err, msgID: sentMsg.message_id },
-        'Failed to delete sent message',
-      )
-    }
+    await deleteMessage(chatID, sentMsg.message_id, 'sent message')
 
     if (forwardOnSuccess) {
       try {
         const chat = await bot.getChat(chatID)
         if (chat.type !== 'channel' && sentMsg.text) {
-          await sendMessage(
-            process.env.ADMIN_ANNOUNCEMENTS_CHANNEL_ID ?? '',
-            sentMsg.text,
-          )
+          await sendMessage(ADMIN_ANNOUNCEMENTS_CHANNEL_ID, sentMsg.text)
         }
       } catch (err) {
         logger.error({ err }, 'Failed to forward message')
