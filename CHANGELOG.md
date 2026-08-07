@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [1.19.1](https://gitlab.com/eselac/eselac-telegram-alert-bot/compare/v1.19.0...v1.19.1) (2026-08-07)
+
+
+### Bug Fixes
+
+* prefer active trackers and check for trackers.length > 0 to prevent deadTrackers check not firing/locations being wrong ([b5cd4f2](https://gitlab.com/eselac/eselac-telegram-alert-bot/commit/b5cd4f2f8e2f8e26e5aae6534a71bab7f596fd78))
+
 ## [1.19.0](https://gitlab.com/eselac/eselac-telegram-alert-bot/compare/v1.18.2...v1.19.0) (2026-08-04)
 
 
