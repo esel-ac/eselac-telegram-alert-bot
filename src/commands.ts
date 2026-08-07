@@ -29,6 +29,7 @@ import {
   DocumentListResponse,
   LiveLocation,
   State,
+  TrackerResponse,
 } from './types.js'
 
 export const bot: TelegramBot = new TelegramBot(BOT_TOKEN, { polling: true })
@@ -428,8 +429,11 @@ onAdminCommand('get_state', async (msg) => {
 const trackerMacAddress = (
   bike: BikeResponse | undefined,
 ): string | undefined => {
+  const chosenTracker = coalesceTracker(bike)
+  if (chosenTracker == undefined) return undefined
+
   const advertisementKey = /.*advertisement_key = "([^"]+)".*/.exec(
-    bike?.trackers[0].api_key ?? '',
+    chosenTracker.api_key,
   )?.[1]
 
   if (advertisementKey === undefined) return undefined
@@ -538,6 +542,29 @@ const endCommunityHunt = async (liveLocation: LiveLocation): Promise<void> => {
 
   await stateHandler.setCommunityMessage(null)
   logger.info('Community hunt ended successfully')
+}
+
+export const coalesceTracker = (
+  bike: BikeResponse | undefined,
+): TrackerResponse | undefined => {
+  if (!bike || bike.trackers.length === 0) return undefined
+
+  const trackers = bike.trackers.sort(
+    (trackerA, trackerB) =>
+      DateTime.fromISO(trackerB.last_reported).toMillis() -
+      DateTime.fromISO(trackerA.last_reported).toMillis(),
+  )
+  const activeTrackers = trackers.filter(
+    (tracker) => tracker.tracker_status === 'active',
+  )
+
+  let chosenTracker = trackers[0]
+
+  if (activeTrackers.length > 0) {
+    chosenTracker = activeTrackers[0]
+  }
+
+  return chosenTracker
 }
 
 bot.on('callback_query', async (query) => {

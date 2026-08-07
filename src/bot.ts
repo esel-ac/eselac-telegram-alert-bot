@@ -5,7 +5,7 @@ import { fetchBikes } from './api/eselApi.js'
 import { logger } from './api/logger.js'
 import { fetchWikiDocument, getOption } from './api/wikiApi.js'
 import { BikeResponseBeta, fetchBikesBeta } from './beta.js'
-import { bot } from './commands.js'
+import { bot, coalesceTracker } from './commands.js'
 import {
   ADMIN_ANNOUNCEMENTS_CHANNEL_ID,
   ADMIN_CHAT_ID,
@@ -202,11 +202,13 @@ const doBikesCheck = async () => {
       for (const inspection of bikeInspections) {
         const bike = bikes.find((bike) => bike.bike_number === inspection.bike)
 
-        if (bike !== undefined) {
+        const chosenTracker = coalesceTracker(bike)
+
+        if (bike != undefined && chosenTracker != undefined) {
           await sendLocationMessage(
             ADMIN_ANNOUNCEMENTS_CHANNEL_ID,
-            bike.trackers[0].lat,
-            bike.trackers[0].lng,
+            chosenTracker.lat,
+            chosenTracker.lng,
           )
         }
       }
@@ -267,19 +269,23 @@ const doTrackerDeadAndSubscriptionsCheck = async (): Promise<void> => {
       )
 
       for (const bike of usableBikes) {
-        if (
-          DateTime.now().diff(
-            DateTime.fromISO(bike.trackers[0].last_reported),
-            'hours',
-          ).hours >= 24
-        ) {
-          // 24h offline
-          deadTrackerCooldown = DateTime.now()
-          await sendMessage(
-            ADMIN_CHAT_ID,
-            `Das Bike mit der Nummer ${bike.bike_number} ist online, aber hat seit über einen Tag kein Tracker Update mehr gesendet!`,
-          )
-          await sleep(2000)
+        const chosenTracker = coalesceTracker(bike)
+
+        if (chosenTracker != undefined) {
+          if (
+            DateTime.now().diff(
+              DateTime.fromISO(chosenTracker.last_reported),
+              'hours',
+            ).hours >= 24
+          ) {
+            // 24h offline
+            deadTrackerCooldown = DateTime.now()
+            await sendMessage(
+              ADMIN_CHAT_ID,
+              `Das Bike mit der Nummer ${bike.bike_number} ist online, aber hat seit über einen Tag kein Tracker Update mehr gesendet!`,
+            )
+            await sleep(2000)
+          }
         }
       }
     }
@@ -290,26 +296,28 @@ const doTrackerDeadAndSubscriptionsCheck = async (): Promise<void> => {
       const bike: BikeResponse | undefined = bikes.find(
         (bike) => Number(bike.bike_number) === subscription.id,
       )
+      const chosenTracker = coalesceTracker(bike)
 
       if (
         bike != undefined &&
-        subscription.lat !== bike.trackers[0].lat &&
-        subscription.lng !== bike.trackers[0].lng
+        chosenTracker != undefined &&
+        subscription.lat !== chosenTracker.lat &&
+        subscription.lng !== chosenTracker.lng
       ) {
         await stateHandler.updateSubscription(
           subscription.id,
-          bike.trackers[0].lat,
-          bike.trackers[0].lng,
+          chosenTracker.lat,
+          chosenTracker.lng,
         )
 
         await sendMessage(
           ADMIN_CHAT_ID,
-          `Neue Position von Bike ${subscription.id}:\n(${DateTime.fromISO(bike.trackers[0].last_reported).toFormat('HH:mm:ss – dd.MM.yy (ZZZZ)')})`,
+          `Neue Position von Bike ${subscription.id}:\n(${DateTime.fromISO(chosenTracker.last_reported).toFormat('HH:mm:ss – dd.MM.yy (ZZZZ)')})`,
         )
         await sendLocationMessage(
           ADMIN_CHAT_ID,
-          bike.trackers[0].lat,
-          bike.trackers[0].lng,
+          chosenTracker.lat,
+          chosenTracker.lng,
         )
       }
     }

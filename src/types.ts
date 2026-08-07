@@ -6,7 +6,7 @@ interface TrackerTypeResponse {
   battery_voltage_critical?: number
 }
 
-interface TrackerResponse {
+export interface TrackerResponse {
   device_id: string
   battery_voltage: number | null
   internal: boolean
