@@ -338,7 +338,7 @@ bot.on('polling_error', (err) => {
 
 if (INSPECTION_ALERT_ENABLED) {
   new CronJob(
-    '* * * * *',
+    '0 12 * * *',
     doBikesCheck,
     null,
     true,
