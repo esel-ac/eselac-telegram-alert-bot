@@ -4,7 +4,7 @@ import Parser from 'rss-parser'
 import { fetchBikes } from './api/eselApi.js'
 import { logger } from './api/logger.js'
 import { fetchWikiDocument, getOption } from './api/wikiApi.js'
-import { BikeResponseBeta, fetchBikesBeta } from './beta.js'
+import { BikeResponseBeta, fetchBikesBeta, getMapImage } from './beta.js'
 import { bot, coalesceTracker } from './commands.js'
 import {
   ADMIN_ANNOUNCEMENTS_CHANNEL_ID,
@@ -193,25 +193,20 @@ const doBikesCheck = async () => {
             (inspection) =>
               `- *${inspection.bike}:* Letzte Inspektion vor ${inspection.time} Tagen\n`,
           )
-          .join('')
+          .join('') +
+        `[Zur Karte](${BETA_ENDPOINT}/admin/map?bikeNumber=${bikeInspections.map((inspection) => inspection.bike).join(',')})`
 
-      await sendMessage(ADMIN_ANNOUNCEMENTS_CHANNEL_ID, msg, {
-        parse_mode: 'Markdown',
-      })
-
-      for (const inspection of bikeInspections) {
-        const bike = bikes.find((bike) => bike.bike_number === inspection.bike)
-
-        const chosenTracker = coalesceTracker(bike)
-
-        if (bike != undefined && chosenTracker != undefined) {
-          await sendLocationMessage(
-            ADMIN_ANNOUNCEMENTS_CHANNEL_ID,
-            chosenTracker.lat,
-            chosenTracker.lng,
-          )
-        }
-      }
+      await bot.sendPhoto(
+        ADMIN_ANNOUNCEMENTS_CHANNEL_ID,
+        (await getMapImage(
+          bikeInspections.map((inspection) => inspection.bike),
+        )) ?? '',
+        {
+          caption: msg,
+          parse_mode: 'Markdown',
+          show_caption_above_media: true,
+        },
+      )
     }
   } catch (err) {
     logger.error({ err }, 'Error during doBikesCheck loop')
@@ -343,7 +338,7 @@ bot.on('polling_error', (err) => {
 
 if (INSPECTION_ALERT_ENABLED) {
   new CronJob(
-    '0 12 * * *',
+    '* * * * *',
     doBikesCheck,
     null,
     true,

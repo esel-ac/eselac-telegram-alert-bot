@@ -97,3 +97,39 @@ export const setBikeAttributesBeta = async (
 
   return true
 }
+
+export const getMapImage = async (
+  bikeNumbers: string[],
+): Promise<Buffer | null> => {
+  const path = '/api/v1/admin/map/get_overview'
+  const body = { bikeNumbers }
+
+  try {
+    const response: Response = await fetch(BETA_ENDPOINT + path, {
+      ...signedOptions('POST', path, body),
+      body: JSON.stringify(body),
+    })
+
+    if (!response.ok || response.status !== 200) {
+      logger.error(
+        {
+          status: response.status,
+          statusText: response.statusText,
+          body: response.body,
+        },
+        `Error while retrieving admin map static image (BETA)`,
+      )
+      throw new Error(response.statusText)
+    }
+
+    const buffer = Buffer.from(await response.arrayBuffer())
+
+    return buffer
+  } catch (err) {
+    logger.error(
+      { err, bikeNumbers },
+      'Failed to retrieve Admin Map Static Image (BETA)',
+    )
+    return null
+  }
+}
