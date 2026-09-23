@@ -29,6 +29,17 @@ export interface BikeResponseBeta {
   lock: LockResponseBeta
 }
 
+interface ToDoItem {
+  priority: 'HIGH' | 'MEDIUM' | 'LOW'
+  description: string
+  bikeNumber: string
+}
+
+export interface ToDosResponseBeta {
+  bikeNumber: string
+  toDos: ToDoItem[]
+}
+
 const constructSignature = (secret: string, payload: string): string =>
   `sha256=${createHmac('sha256', secret).update(payload).digest('hex')}`
 
@@ -132,4 +143,14 @@ export const getMapImage = async (
     )
     return null
   }
+}
+
+export const getToDosBeta = async (): Promise<ToDosResponseBeta[]> => {
+  const path = '/api/v1/admin/todos/list'
+
+  return requestJson<ToDosResponseBeta[]>(
+    BETA_ENDPOINT + path,
+    'querying toDos (BETA)',
+    signedOptions('GET', path),
+  )
 }

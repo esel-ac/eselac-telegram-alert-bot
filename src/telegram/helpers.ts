@@ -9,8 +9,8 @@ import { logger } from '../api/logger.js'
 import { BikeResponseBeta, fetchBikesBeta } from '../beta.js'
 import { bot } from '../commands.js'
 import {
-  ADMIN_CHAT_ID,
   ADMIN_ANNOUNCEMENTS_CHANNEL_ID,
+  ADMIN_CHAT_ID,
   COMMUNITY_HUNT_CHAT_ID,
 } from '../config.js'
 import { stateHandler } from '../state.js'
@@ -214,3 +214,6 @@ export const replyAndDelete = async (
     }
   }
 }
+
+export const escapeMarkdownV2 = (text: string): string =>
+  text.replaceAll(/[_*[\]()~`>#+\-=|{}.!\\]/g, '\\$&')

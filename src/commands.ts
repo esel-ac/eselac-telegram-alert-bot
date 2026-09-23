@@ -3,7 +3,11 @@ import TelegramBot, { Message, SendMessageParams } from 'node-telegram-bot-api'
 import { getBikeOrUndefined } from './api/eselApi.js'
 import { logger } from './api/logger.js'
 import { fetchWikiAttachment, fetchWikiDocumentList } from './api/wikiApi.js'
-import { BikeResponseBeta, getBikeOrUndefinedBeta } from './beta.js'
+import {
+  BikeResponseBeta,
+  getBikeOrUndefinedBeta,
+  getToDosBeta,
+} from './beta.js'
 import {
   ADMIN_ANNOUNCEMENTS_CHANNEL_ID,
   ADMIN_CHAT,
@@ -16,6 +20,7 @@ import {
 import { stateHandler } from './state.js'
 import { handleAPIEvent, handleBikeEvent } from './telegram/handlers.js'
 import {
+  escapeMarkdownV2,
   huntKeyboard,
   replyAndDelete,
   sendLiveLocation,
@@ -275,23 +280,27 @@ onAdminCommand('ping', async (msg) => {
 })
 
 onAdminCommand('get_todos', async (msg) => {
-  const allDocs: DocumentListResponse =
-    await fetchWikiDocumentList('wiki.esel.ac')
-
-  const toDoDocument = allDocs.data?.find((document) =>
-    document.title.toLowerCase().includes('todos'),
-  )
-
-  if (toDoDocument === undefined) return
+  const toDos = await getToDosBeta()
 
   await reply(
     msg,
-    '```markdown\n' +
-      toDoDocument.text.replace(/\[(.+)\]\(.*?\)/g, '$1') +
-      '```',
-    { parse_mode: 'MarkdownV2' },
+    toDos
+      .map(
+        (item) =>
+          `*${item.bikeNumber}:*` +
+          item.toDos
+            .map(
+              (todo) =>
+                `\n • \`\\[${todo.priority}\\]\` ${escapeMarkdownV2(todo.description)}`,
+            )
+            .join(''),
+      )
+      .join('\n\n'),
+    {
+      parse_mode: 'MarkdownV2',
+    },
   )
-  logger.info('Fetched and sent todos from wiki')
+  logger.info('Fetched and sent todos')
 })
 
 onAdminCommand('subscribe', async (msg, args) => {
