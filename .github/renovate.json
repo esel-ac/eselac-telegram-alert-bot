@@ -1,0 +1,31 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", "group:all"],
+  "dependencyDashboard": {
+    "enabled": true
+  },
+  "minimumReleaseAge": "5 days",
+  "prHourlyLimit": 0,
+  "prConcurrentLimit": 10,
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": ["at any time"]
+  },
+  "schedule": ["* * * * 5"],
+  "updateNotScheduled": true,
+  "separateMajorMinor": false,
+  "packageRules": [
+    {
+      "description": "Apollo Client 4 needs @vue/apollo-composable 5 (still beta), Apollo Client 3 doesn't support graphql 17",
+      "matchPackageNames": ["@apollo/client", "graphql"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    },
+    {
+      "description": "Vue CLI 5 and @vue/eslint-config-airbnb only support ESLint 8",
+      "matchPackageNames": ["eslint", "@babel/eslint-parser", "eslint-plugin-vue"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
+    }
+  ]
+}
