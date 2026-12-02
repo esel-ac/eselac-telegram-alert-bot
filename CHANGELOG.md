@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [2.0.0](https://github.com/esel-ac/eselac-telegram-alert-bot/compare/v1.19.3...v2.0.0) (2026-12-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* beta is now prod: update all functions, remove checks
+
+### Features
+
+* beta is now prod: update all functions, remove checks ([b833b4a](https://github.com/esel-ac/eselac-telegram-alert-bot/commit/b833b4a13d01db298d0440cbc7db790711dbedb7))
+
 ## [1.19.3](https://github.com/esel-ac/eselac-telegram-alert-bot/compare/v1.19.2...v1.19.3) (2026-08-20)
 
 ### Bug Fixes
