@@ -1,22 +1,15 @@
 import { CronJob } from 'cron'
 import { DateTime } from 'luxon'
-import Parser from 'rss-parser'
-import { fetchBikes } from './api/eselApi.js'
+import { fetchBikes, getMapImage } from './api/eselApi.js'
 import { logger } from './api/logger.js'
-import { fetchWikiDocument, getOption } from './api/wikiApi.js'
-import { BikeResponseBeta, fetchBikesBeta, getMapImage } from './beta.js'
-import { bot, coalesceTracker } from './commands.js'
+import { bot } from './commands.js'
 import {
   ADMIN_ANNOUNCEMENTS_CHANNEL_ID,
   ADMIN_CHAT_ID,
-  BETA_ENDPOINT,
+  BASE_URL,
   BIKE_INSPECTION_THRESHOLD_DAYS,
-  ENDPOINT,
-  ESEL_TOKEN,
   INSPECTION_ALERT_ENABLED,
   POLLING_INTERVAL_MS,
-  TRACKER_OFFLINE_THRESHOLD_MINUTES,
-  USERS_TO_MENTION,
 } from './config.js'
 import { stateHandler } from './state.js'
 import {
@@ -27,17 +20,6 @@ import {
 } from './telegram/helpers.js'
 import { BikeResponse, BikeSubscription, State } from './types.js'
 
-let mentionCooldown: DateTime = DateTime.now()
-let deadTrackerCooldown: DateTime = DateTime.now()
-let lastUpdate: DateTime = DateTime.now()
-
-const parser: Parser = new Parser({
-  headers: {
-    Authorization: 'Token ' + ESEL_TOKEN,
-    Accept: 'application/json',
-  },
-})
-
 const sendLocationMessage = async (
   chatID: string,
   lat: number,
@@ -47,138 +29,32 @@ const sendLocationMessage = async (
   await sleep(2000)
 }
 
-const doUpdate = async () => {
-  try {
-    const feed: Record<string, unknown> &
-      Parser.Output<Record<string, unknown>> = await parser.parseURL(
-      ENDPOINT + 'maintenance/logentryfeed?format=json',
-    )
-    const thresholdGeofenceItems: (Record<string, unknown> & Parser.Item)[] =
-      feed.items.filter((item) => {
-        const content = item.content ?? ''
-        return (
-          (content.includes('moved above threshold without Rent') ||
-            content.includes('geofence')) &&
-          DateTime.fromISO(item.isoDate ?? '') > lastUpdate
-        )
-      })
-    const autoFinishRentItems: (Record<string, unknown> & Parser.Item)[] =
-      feed.items.filter((item) =>
-        (item.content ?? '').includes('has been auto finished'),
-      )
-
-    if (thresholdGeofenceItems.length > 0) {
-      // Obtain a copy of all bike locations, we're gonna need it later
-      const bikes: BikeResponseBeta[] = await fetchBikesBeta()
-      const currentState: State = await stateHandler.getState()
-
-      for (const content of thresholdGeofenceItems.map(
-        (item) => item.content,
-      )) {
-        const bikeID: string | undefined = (content?.match(/\d{4}/g) ?? [])[0]
-        if (
-          content != undefined &&
-          bikeID != undefined &&
-          !(
-            (content.includes('moved above threshold without Rent') ||
-              content.includes('geofence')) &&
-            (currentState.liveLocation?.bikeNumber === bikeID ||
-              currentState.subscriptions
-                .map((subscription) => subscription.id)
-                .includes(Number(bikeID)) ||
-              currentState.mutedBikes.includes(bikeID))
-          )
-        ) {
-          await sendMessage(
-            ADMIN_CHAT_ID,
-            content +
-              `\n${BETA_ENDPOINT}/admin/locations?filter=bikeNumber:${bikeID}`,
-            { parse_mode: 'HTML' },
-          )
-
-          // Look up the location of the bike and send a telegram location along with the message
-          const location: [number, number] = bikes
-            .filter((bike) => bike.bikeNumber === bikeID)
-            .map((bike) => [
-              bike.tracker.rawLocation?.lat,
-              bike.tracker.rawLocation?.lng,
-            ])[0] as [number, number]
-
-          await sendLocationMessage(ADMIN_CHAT_ID, ...location)
-        }
-      }
-    }
-
-    if (autoFinishRentItems.length > 0) {
-      for (const content of autoFinishRentItems.map((item) => item.content)) {
-        if (content !== undefined) {
-          const bikeID: string | undefined = (content.match(/\d{4}/g) ?? [])[0]
-
-          if (bikeID !== undefined && (await stateHandler.rentExists(bikeID))) {
-            await stateHandler.removeRent(bikeID)
-          }
-        }
-      }
-    }
-
-    lastUpdate = thresholdGeofenceItems
-      .map((item) => DateTime.fromISO(item.isoDate ?? ''))
-      .reduce((latest, current) => {
-        return latest < current ? current : latest
-      }, lastUpdate)
-  } catch (err) {
-    logger.error({ err }, 'Error during doUpdate loop')
-  }
-}
-
 const doBikesCheck = async () => {
   logger.info('Commencing bikes check…')
   try {
     const bikeInspections: { bike: string; time: number }[] = []
 
     const bikes: BikeResponse[] = (await fetchBikes()).filter(
-      (bike) =>
-        bike.wiki_link != null &&
-        bike.wiki_link !== '' &&
-        bike.availability_status === 'available',
+      (bike) => bike.available && bike.lastInspection != null,
     )
 
     for (const bike of bikes) {
-      if (bike.wiki_link != null) {
-        const baseurl: string = bike.wiki_link.split('//')[1].split('/')[0]
-        let date: DateTime = DateTime.now()
+      if (!bike.lastInspection) continue
 
-        const document = await fetchWikiDocument(
-          baseurl,
-          bike.wiki_link.split('/')[bike.wiki_link.split('/').length - 1],
-        )
+      const lastInspectionDate = DateTime.fromFormat(
+        bike.lastInspection,
+        'yyyy-LL-dd',
+      )
 
-        if (document.data != null) {
-          const inspection: string[] = getOption(
-            'inspection',
-            document.data.text,
-          ).split('.')
+      const lastInspectionTimeDiff: number = Math.floor(
+        DateTime.now().diff(lastInspectionDate, 'days').days,
+      )
 
-          const day: number = parseInt(inspection[0])
-          const month: number = parseInt(inspection[1])
-          const year: number =
-            inspection[2].length === 2 ?
-              parseInt(inspection[2]) + 2000
-            : parseInt(inspection[2])
-
-          date = DateTime.local(year, month, day)
-        }
-
-        const lastInspectionTimeDiff: number = Math.floor(
-          DateTime.now().diff(date, 'days').days,
-        )
-
-        if (lastInspectionTimeDiff >= BIKE_INSPECTION_THRESHOLD_DAYS) {
-          bikeInspections.push({
-            bike: bike.bike_number,
-            time: lastInspectionTimeDiff,
-          })
-        }
+      if (lastInspectionTimeDiff >= BIKE_INSPECTION_THRESHOLD_DAYS) {
+        bikeInspections.push({
+          bike: bike.bikeNumber,
+          time: lastInspectionTimeDiff,
+        })
       }
     }
 
@@ -194,7 +70,7 @@ const doBikesCheck = async () => {
               `- *${inspection.bike}:* Letzte Inspektion vor ${inspection.time} Tagen\n`,
           )
           .join('') +
-        `[Zur Karte](${BETA_ENDPOINT}/admin/map?bikeNumber=${bikeInspections.map((inspection) => inspection.bike).join(',')})`
+        `[Zur Karte](${BASE_URL}/admin/map?bikeNumber=${bikeInspections.map((inspection) => inspection.bike).join(',')})`
 
       await bot.sendPhoto(
         ADMIN_ANNOUNCEMENTS_CHANNEL_ID,
@@ -214,113 +90,45 @@ const doBikesCheck = async () => {
   logger.info('Bikes check completed')
 }
 
-const doAllTrackerOfflineCheck = async (): Promise<void> => {
-  try {
-    if (DateTime.now().diff(mentionCooldown, 'hours').hours >= 2) {
-      const bikes: BikeResponseBeta[] = await fetchBikesBeta()
-
-      if (
-        bikes
-          .filter(
-            (bike) => bike.tracker.rawLocation != undefined && bike.available,
-          )
-          .every(
-            (bike) =>
-              DateTime.now().diff(
-                DateTime.fromISO(bike.tracker.rawLocation?.recordedAt ?? ''),
-                'minutes',
-              ).minutes > TRACKER_OFFLINE_THRESHOLD_MINUTES,
-          )
-      ) {
-        const users: string = USERS_TO_MENTION.split(',')
-          .map((user) => '@' + user.trim())
-          .join(' ')
-
-        await sendMessage(ADMIN_CHAT_ID, users + ' Tracker down!')
-        mentionCooldown = DateTime.now()
-      }
-    }
-  } catch (err) {
-    logger.error({ err }, 'Error during doAllTrackerOfflineCheck loop')
-  }
-}
-
-const doTrackerDeadAndSubscriptionsCheck = async (): Promise<void> => {
+const doSubscriptionsCheck = async (): Promise<void> => {
   try {
     const currState: State = await stateHandler.getState()
-    const checkDeadTrackers =
-      DateTime.now().diff(deadTrackerCooldown, 'hours').hours >= 2
 
-    if (!checkDeadTrackers && currState.subscriptions.length === 0) return
+    if (currState.subscriptions.length === 0) return
 
     const bikes: BikeResponse[] = await fetchBikes()
-
-    if (checkDeadTrackers) {
-      const usableBikes = bikes.filter(
-        (bike) =>
-          bike.trackers.length !== 0 &&
-          bike.availability_status === 'available' &&
-          bike.state === 'usable',
-      )
-
-      for (const bike of usableBikes) {
-        const chosenTracker = coalesceTracker(bike)
-
-        if (chosenTracker != undefined) {
-          if (
-            DateTime.now().diff(
-              DateTime.fromISO(chosenTracker.last_reported),
-              'hours',
-            ).hours >= 24
-          ) {
-            // 24h offline
-            deadTrackerCooldown = DateTime.now()
-            await sendMessage(
-              ADMIN_CHAT_ID,
-              `Das Bike mit der Nummer ${bike.bike_number} ist online, aber hat seit über einen Tag kein Tracker Update mehr gesendet!`,
-            )
-            await sleep(2000)
-          }
-        }
-      }
-    }
 
     const bikeSubscriptions: BikeSubscription[] = currState.subscriptions
 
     for (const subscription of bikeSubscriptions) {
       const bike: BikeResponse | undefined = bikes.find(
-        (bike) => Number(bike.bike_number) === subscription.id,
+        (bike) => Number(bike.bikeNumber) === subscription.id,
       )
-      const chosenTracker = coalesceTracker(bike)
 
       if (
-        bike != undefined &&
-        chosenTracker != undefined &&
-        subscription.lat !== chosenTracker.lat &&
-        subscription.lng !== chosenTracker.lng
+        bike?.tracker.rawLocation != undefined &&
+        subscription.lat !== bike.tracker.rawLocation.lat &&
+        subscription.lng !== bike.tracker.rawLocation.lng
       ) {
         await stateHandler.updateSubscription(
           subscription.id,
-          chosenTracker.lat,
-          chosenTracker.lng,
+          bike.tracker.rawLocation.lat,
+          bike.tracker.rawLocation.lng,
         )
 
         await sendMessage(
           ADMIN_CHAT_ID,
-          `Neue Position von Bike ${subscription.id}:\n(${DateTime.fromISO(chosenTracker.last_reported).toFormat('HH:mm:ss – dd.MM.yy (ZZZZ)')})`,
+          `Neue Position von Bike ${subscription.id}:\n(${DateTime.fromISO(bike.tracker.rawLocation.recordedAt).toFormat('HH:mm:ss – dd.MM.yy (ZZZZ)')})`,
         )
         await sendLocationMessage(
           ADMIN_CHAT_ID,
-          chosenTracker.lat,
-          chosenTracker.lng,
+          bike.tracker.rawLocation.lat,
+          bike.tracker.rawLocation.lng,
         )
       }
     }
   } catch (err) {
-    logger.error(
-      { err },
-      'Error during doTrackerDeadAndSubscriptionsCheck loop',
-    )
+    logger.error({ err }, 'Error during doSubscriptionsCheck loop')
   }
 }
 
@@ -348,11 +156,7 @@ if (INSPECTION_ALERT_ENABLED) {
   )
 }
 
-const pollingTasks = [
-  doUpdate,
-  doAllTrackerOfflineCheck,
-  doTrackerDeadAndSubscriptionsCheck,
-]
+const pollingTasks = [doSubscriptionsCheck]
 
 try {
   for (const task of pollingTasks) {

@@ -1,71 +1,86 @@
+import { createHmac } from 'crypto'
 import { DateTime } from 'luxon'
-import { ENDPOINT, ESEL_TOKEN } from '../config.js'
-import {
-  BikeResponse,
-  LockFromBikeNumberResponse,
-  RentStartResponse,
-  SuccessResponse,
-  UnlockResponse,
-} from '../types.js'
+import { BASE_URL, WEBHOOK_SECRET } from '../config.js'
+import { BikeResponse, ToDosResponse } from '../types.js'
+import { request, requestJson } from './http.js'
 import { logger } from './logger.js'
-import { requestJson } from './http.js'
 
 let bikeCache: { bikes: BikeResponse[]; timestamp: DateTime } | null = null
 const CACHE_DURATION_SECONDS = 30
 
-const eselRequest = async <T>(
-  url: string,
-  description: string,
-  options: { method?: string; body?: object; expectedStatus?: number } = {},
-): Promise<T> =>
-  requestJson<T>(url, description, {
-    method: options.body === undefined ? 'GET' : 'POST',
-    headers: { Authorization: 'Token ' + ESEL_TOKEN },
-    ...options,
-  })
+const constructSignature = (secret: string, payload: string): string =>
+  `sha256=${createHmac('sha256', secret).update(payload).digest('hex')}`
 
-export const fetchBikes = async (): Promise<BikeResponse[]> =>
-  eselRequest<BikeResponse[]>(
-    ENDPOINT + 'maintenance/mapdata',
+const signedOptions = (
+  method: string,
+  path: string,
+  body?: object,
+): { method: string; headers: Record<string, string>; body?: object } => {
+  const timestamp = DateTime.now().setZone('UTC').toSeconds()
+  const signature = constructSignature(
+    WEBHOOK_SECRET,
+    `${timestamp}\n${method}\n${path}\n${body === undefined ? '' : JSON.stringify(body)}`,
+  )
+
+  return {
+    method,
+    headers: {
+      'X-Hub-Signature-256': signature,
+      'X-Hub-Timestamp': timestamp.toString(),
+    },
+    ...(body === undefined ? {} : { body }),
+  }
+}
+
+export const fetchBikes = async (): Promise<BikeResponse[]> => {
+  const path = '/api/v1/admin/vehicle_status.json'
+
+  return requestJson<BikeResponse[]>(
+    BASE_URL + path,
     'querying bikes',
+    signedOptions('GET', path),
   )
+}
 
-export const fetchLock = async (
-  bikeNr: string,
-): Promise<LockFromBikeNumberResponse> =>
-  eselRequest<LockFromBikeNumberResponse>(
-    ENDPOINT + 'lock/get_lock_from_bike_number',
-    'fetching Lock from Bike number',
-    { body: { bike_number: bikeNr } },
-  )
-
-export const changeLockCode = async (
-  code: string,
-  lockID: number,
-): Promise<SuccessResponse> =>
-  eselRequest<SuccessResponse>(
-    ENDPOINT + 'lock/' + lockID + '/change_code',
-    'changing Lock code',
-    { body: { code } },
-  )
-
-export const startRent = async (
+export const setBikeAttributes = async (
   bikeNumber: string,
-): Promise<RentStartResponse | null> =>
-  eselRequest<RentStartResponse>(ENDPOINT + 'rent_admin', 'starting rent', {
-    body: { bike: bikeNumber },
-    expectedStatus: 201,
-  })
+  fromUser: string,
+  attributes: object,
+): Promise<boolean> => {
+  const path = '/api/v1/admin/bike/set_attributes'
+  const body = { attributes, bikeNumber, user: fromUser }
 
-export const unlock = async (
-  unlockUrl: string,
-): Promise<UnlockResponse | null> =>
-  eselRequest<UnlockResponse>(unlockUrl, 'unlocking bike', { method: 'POST' })
+  try {
+    await request(
+      BASE_URL + path,
+      'setting bike attributes',
+      signedOptions('POST', path, body),
+    )
+  } catch (err) {
+    logger.error({ err, bikeNumber }, 'Failed to set bike attributes')
+    return false
+  }
 
-export const finishRent = async (
-  finishUrl: string,
-): Promise<SuccessResponse | null> =>
-  eselRequest<SuccessResponse>(finishUrl, 'finishing rent', { method: 'POST' })
+  return true
+}
+
+export const getBikeAttributesOrUndefined = async (
+  bikeNumber: string,
+): Promise<Record<string, unknown> | undefined> => {
+  const path = '/api/v1/admin/bike/get_attributes'
+  const body = { bikeNumber }
+
+  try {
+    return await requestJson<Record<string, unknown>>(
+      BASE_URL + path,
+      'getting bike attributes',
+      signedOptions('POST', path, body),
+    )
+  } catch (err) {
+    logger.error({ err, bikeNumber }, 'Failed to get bike attributes')
+    return undefined
+  }
+}
 
 export const getBikeOrUndefined = async (
   bikeNumber: string,
@@ -80,9 +95,128 @@ export const getBikeOrUndefined = async (
       bikeCache = { bikes: await fetchBikes(), timestamp: now }
     }
 
-    return bikeCache.bikes.find((bike) => bike.bike_number === bikeNumber)
+    return bikeCache.bikes.find((bike) => bike.bikeNumber === bikeNumber)
   } catch (err) {
     logger.error({ err, bikeNumber }, 'Failed to get bike')
+    return undefined
+  }
+}
+
+export const getMapImage = async (
+  bikeNumbers: string[],
+): Promise<Buffer | null> => {
+  const path = '/api/v1/admin/map/get_overview'
+  const body = { bikeNumbers }
+
+  try {
+    const response: Response = await fetch(BASE_URL + path, {
+      ...signedOptions('POST', path, body),
+      body: JSON.stringify(body),
+    })
+
+    if (!response.ok || response.status !== 200) {
+      logger.error(
+        {
+          status: response.status,
+          statusText: response.statusText,
+          body: response.body,
+        },
+        `Error while retrieving admin map static image`,
+      )
+      throw new Error(response.statusText)
+    }
+
+    const buffer = Buffer.from(await response.arrayBuffer())
+
+    return buffer
+  } catch (err) {
+    logger.error(
+      { err, bikeNumbers },
+      'Failed to retrieve Admin Map Static Image',
+    )
+    return null
+  }
+}
+
+export const getToDos = async (): Promise<ToDosResponse[]> => {
+  const path = '/api/v1/admin/todos/list'
+
+  return requestJson<ToDosResponse[]>(
+    BASE_URL + path,
+    'querying toDos',
+    signedOptions('GET', path),
+  )
+}
+
+export const getUnlockCodeOrUndefined = async (
+  bikeNumber: string,
+): Promise<string | undefined> => {
+  const path = '/api/v1/admin/lock/get_code'
+  const body = { bikeNumber }
+
+  try {
+    return await request(
+      BASE_URL + path,
+      'getting unlock code',
+      signedOptions('POST', path, body),
+    )
+  } catch (err) {
+    logger.error({ err, bikeNumber }, 'Failed to get unlock code')
+    return undefined
+  }
+}
+
+export const setUnlockCode = async (
+  bikeNumber: string,
+  fromUser: string,
+  code: string,
+): Promise<boolean> => {
+  const path = '/api/v1/admin/lock/set_code'
+  const body = { code, bikeNumber, user: fromUser }
+
+  try {
+    await request(
+      BASE_URL + path,
+      'setting unlock code',
+      signedOptions('POST', path, body),
+    )
+  } catch (err) {
+    logger.error({ err, bikeNumber }, 'Failed to set unlock code')
+    return false
+  }
+
+  return true
+}
+
+export const getBikePhotoOrUndefined = async (
+  bikeNumber: string,
+): Promise<Buffer | undefined> => {
+  const path = '/api/v1/admin/bike/get_photo'
+  const body = { bikeNumber }
+
+  try {
+    const response: Response = await fetch(BASE_URL + path, {
+      ...signedOptions('POST', path, body),
+      body: JSON.stringify(body),
+    })
+
+    if (!response.ok || response.status !== 200) {
+      logger.error(
+        {
+          status: response.status,
+          statusText: response.statusText,
+          body: response.body,
+        },
+        `Error while retrieving bike photo`,
+      )
+      throw new Error(response.statusText)
+    }
+
+    const buffer = Buffer.from(await response.arrayBuffer())
+
+    return buffer
+  } catch (err) {
+    logger.error({ err, bikeNumber }, 'Failed to retrieve bike photo')
     return undefined
   }
 }

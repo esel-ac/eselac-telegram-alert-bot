@@ -1,13 +1,11 @@
 import { DateTime } from 'luxon'
 import TelegramBot, { Message, SendMessageParams } from 'node-telegram-bot-api'
-import { getBikeOrUndefined } from './api/eselApi.js'
-import { logger } from './api/logger.js'
-import { fetchWikiAttachment, fetchWikiDocumentList } from './api/wikiApi.js'
 import {
-  BikeResponseBeta,
-  getBikeOrUndefinedBeta,
-  getToDosBeta,
-} from './beta.js'
+  getBikeOrUndefined,
+  getBikePhotoOrUndefined,
+  getToDos,
+} from './api/eselApi.js'
+import { logger } from './api/logger.js'
 import {
   ADMIN_ANNOUNCEMENTS_CHANNEL_ID,
   ADMIN_CHAT,
@@ -28,14 +26,7 @@ import {
   startLiveLocationTimer,
   stopLiveLocationTimer,
 } from './telegram/helpers.js'
-import {
-  BikeResponse,
-  DocumentDataResponse,
-  DocumentListResponse,
-  LiveLocation,
-  State,
-  TrackerResponse,
-} from './types.js'
+import { BikeResponse, LiveLocation, State } from './types.js'
 
 export const bot: TelegramBot = new TelegramBot(BOT_TOKEN, { polling: true })
 
@@ -99,14 +90,14 @@ const lastLocationText = (loc: LiveLocation): string =>
 
 const bikeEventCommands = new Map([
   ['inspected', 'inspection'],
-  ['repaired', 'repair'],
+  // ['repaired', 'repair'],
 ])
 
 const apiEventCommands = new Map([
   ['get_code', 'getLockCode'],
   ['change_code', 'changeLockCode'],
-  ['rent', 'startRent'],
-  ['finish_rent', 'finishRent'],
+  // ['rent', 'startRent'],
+  // ['finish_rent', 'finishRent'],
 ])
 
 const channelCommands = new Set([
@@ -192,8 +183,7 @@ onAdminCommand('follow_bike', async (msg, args) => {
   const bikeID = await requireBikeID(msg, args)
   if (bikeID === undefined) return
 
-  const bike: BikeResponseBeta | undefined =
-    await getBikeOrUndefinedBeta(bikeID)
+  const bike: BikeResponse | undefined = await getBikeOrUndefined(bikeID)
   if (bike === undefined) {
     await sendMessage(ADMIN_CHAT_ID, BIKE_NOT_FOUND(bikeID))
     return
@@ -280,7 +270,7 @@ onAdminCommand('ping', async (msg) => {
 })
 
 onAdminCommand('get_todos', async (msg) => {
-  const toDos = await getToDosBeta()
+  const toDos = await getToDos()
 
   await reply(
     msg,
@@ -315,8 +305,7 @@ onAdminCommand('subscribe', async (msg, args) => {
     return
   }
 
-  const bike: BikeResponseBeta | undefined =
-    await getBikeOrUndefinedBeta(bikeID)
+  const bike: BikeResponse | undefined = await getBikeOrUndefined(bikeID)
 
   if (bike === undefined) {
     await replyAndDelete(ADMIN_CHAT_ID, BIKE_NOT_FOUND(bikeID), msg.message_id)
@@ -374,7 +363,7 @@ const setMuted = async (
     return
   }
 
-  if ((await getBikeOrUndefinedBeta(bikeID)) === undefined) {
+  if ((await getBikeOrUndefined(bikeID)) === undefined) {
     await sendMessage(ADMIN_CHAT_ID, BIKE_NOT_FOUND(bikeID))
     return
   }
@@ -416,13 +405,13 @@ onAdminCommand('get_state', async (msg) => {
       listOrNone(
         currState.subscriptions.map((subscription) => `\`${subscription.id}\``),
       ) +
-      '\nRents: ' +
-      listOrNone(
-        currState.rents.map(
-          (rent) =>
-            `\`${rent.bikeNumber}\` \\(Expiring: ![time](tg://time?unix=${DateTime.fromISO(rent.startedAt).plus({ hours: 6 }).toUnixInteger()}&format=r)\\)`,
-        ),
-      ) +
+      // '\nRents: ' +
+      // listOrNone(
+      //   currState.rents.map(
+      //     (rent) =>
+      //       `\`${rent.bikeNumber}\` \\(Expiring: ![time](tg://time?unix=${DateTime.fromISO(rent.startedAt).plus({ hours: 6 }).toUnixInteger()}&format=r)\\)`,
+      //   ),
+      // ) +
       '\nMuted bikes: ' +
       listOrNone(currState.mutedBikes.map((mutedBike) => `\`${mutedBike}\``)),
     { parse_mode: 'MarkdownV2' },
@@ -435,33 +424,6 @@ onAdminCommand('get_state', async (msg) => {
   }
 })
 
-const trackerMacAddress = (
-  bike: BikeResponse | undefined,
-): string | undefined => {
-  const chosenTracker = coalesceTracker(bike)
-  if (chosenTracker == undefined) return undefined
-
-  const advertisementKey = /.*advertisement_key = "([^"]+)".*/.exec(
-    chosenTracker.api_key,
-  )?.[1]
-
-  if (advertisementKey === undefined) return undefined
-
-  const buffer = Buffer.from(advertisementKey, 'base64')
-  if (buffer.length > 0) {
-    buffer[0] |= 0xc0 // Sets the 2 most significant bits to 1
-  }
-
-  return (
-    buffer
-      .toString('hex')
-      .slice(0, 12)
-      .match(/.{2}/g)
-      ?.join(':')
-      .toUpperCase() ?? ''
-  )
-}
-
 const startCommunityHunt = async (
   liveLocation: LiveLocation,
 ): Promise<void> => {
@@ -473,42 +435,22 @@ const startCommunityHunt = async (
   const bike: BikeResponse | undefined = await getBikeOrUndefined(
     liveLocation.bikeNumber,
   )
-  const macAddress = trackerMacAddress(bike)
   const announcement =
     'Hallo liebe Esel\\-Community\\! Eure Hilfe ist gefragt, denn eines unserer Räder wurde gestohlen\\! Wir würden uns freuen, wenn Ihr uns helfen könntet, das Rad wiederzubeschaffen\\!' +
-    (macAddress !== undefined ?
-      `\nTracker\\-MAC\\-Adresse: \`${macAddress}\``
-    : '')
+    `\nTracker\\-MAC\\-Adresse: \`${bike?.tracker.macAddress}\``
+
   const huntMsgArgs = {
     message_thread_id: COMMUNITY_HUNT_THREAD_ID,
     parse_mode: 'MarkdownV2' as const,
   }
 
-  if (bike?.wiki_link == null) {
-    await bot.sendMessage(COMMUNITY_HUNT_CHAT_ID, announcement, huntMsgArgs)
-  } else {
-    const baseurl: string = bike.wiki_link.split('//')[1].split('/')[0]
-    const bikeDocs: DocumentListResponse = await fetchWikiDocumentList(baseurl)
-    const relevantBikeDoc: DocumentDataResponse | undefined =
-      bikeDocs.data?.find((doc) => doc.title.includes(bike.bike_number))
+  const image = await getBikePhotoOrUndefined(bike?.bikeNumber ?? '')
 
-    const imageMatch =
-      relevantBikeDoc === undefined ? null : (
-        /\!\[frontend\]\(\/api\/attachments\.redirect\?id=(.{8}-.{4}-.{4}-.{4}-.{12})\s*.*\)/.exec(
-          relevantBikeDoc.text,
-        )
-      )
-
-    if (imageMatch != null) {
-      const image = await fetchWikiAttachment(baseurl, imageMatch[1])
-
-      if (image != null) {
-        await bot.sendPhoto(COMMUNITY_HUNT_CHAT_ID, image, {
-          caption: announcement,
-          ...huntMsgArgs,
-        })
-      }
-    }
+  if (image != undefined) {
+    await bot.sendPhoto(COMMUNITY_HUNT_CHAT_ID, image, {
+      caption: announcement,
+      ...huntMsgArgs,
+    })
   }
 
   const communityMsg = await bot.sendLocation(
@@ -551,29 +493,6 @@ const endCommunityHunt = async (liveLocation: LiveLocation): Promise<void> => {
 
   await stateHandler.setCommunityMessage(null)
   logger.info('Community hunt ended successfully')
-}
-
-export const coalesceTracker = (
-  bike: BikeResponse | undefined,
-): TrackerResponse | undefined => {
-  if (!bike || bike.trackers.length === 0) return undefined
-
-  const trackers = bike.trackers.sort(
-    (trackerA, trackerB) =>
-      DateTime.fromISO(trackerB.last_reported).toMillis() -
-      DateTime.fromISO(trackerA.last_reported).toMillis(),
-  )
-  const activeTrackers = trackers.filter(
-    (tracker) => tracker.tracker_status === 'active',
-  )
-
-  let chosenTracker = trackers[0]
-
-  if (activeTrackers.length > 0) {
-    chosenTracker = activeTrackers[0]
-  }
-
-  return chosenTracker
 }
 
 bot.on('callback_query', async (query) => {

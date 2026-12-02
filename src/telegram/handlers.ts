@@ -1,24 +1,14 @@
 import { DateTime } from 'luxon'
 import { ChatId, Message } from 'node-telegram-bot-api'
 import {
-  changeLockCode,
-  fetchLock,
-  finishRent,
   getBikeOrUndefined,
-  startRent,
-  unlock,
+  getUnlockCodeOrUndefined,
+  setBikeAttributes,
+  setUnlockCode,
 } from '../api/eselApi.js'
 import { logger } from '../api/logger.js'
-import {
-  fetchWikiDocumentList,
-  setOption,
-  updateWikiDocument,
-} from '../api/wikiApi.js'
-import { getBikeOrUndefinedBeta, setBikeAttributesBeta } from '../beta.js'
 import { bot } from '../commands.js'
 import { ADMIN_CHAT_ID } from '../config.js'
-import { stateHandler } from '../state.js'
-import { LockResponse } from '../types.js'
 import { replyAndDelete } from './helpers.js'
 
 const getSenderName = async (chatID: ChatId, msg: Message): Promise<string> => {
@@ -30,26 +20,6 @@ const getSenderName = async (chatID: ChatId, msg: Message): Promise<string> => {
 const updateFailedText = (bikeNumber: string): string =>
   `There was an error while trying to update Bike ${bikeNumber}.`
 
-// Resolves the lock and reports failure to the chat, so callers only deal with the success case.
-const getLockOrUndefined = async (
-  chatID: ChatId,
-  msg: Message,
-  bikeNumber: string,
-): Promise<LockResponse | undefined> => {
-  const lockResponse = await fetchLock(bikeNumber)
-
-  if (!lockResponse.success || lockResponse.data == null) {
-    await replyAndDelete(
-      chatID,
-      `There was an error while trying to fetch the lock of bike ${bikeNumber}.`,
-      msg.message_id,
-    )
-    return undefined
-  }
-
-  return lockResponse.data.lock
-}
-
 export const handleAPIEvent = async (
   event: string,
   chatID: ChatId = ADMIN_CHAT_ID,
@@ -57,7 +27,7 @@ export const handleAPIEvent = async (
   args: string[],
 ): Promise<void> => {
   try {
-    const bike = await getBikeOrUndefinedBeta(args[0])
+    const bike = await getBikeOrUndefined(args[0])
 
     if (bike === undefined) {
       await replyAndDelete(
@@ -71,11 +41,10 @@ export const handleAPIEvent = async (
 
     switch (event) {
       case 'changeLockCode': {
-        const lock = await getLockOrUndefined(chatID, msg, bikeNumber)
-        if (lock === undefined) return
+        const from = await getSenderName(chatID, msg)
+        const changeResponse = await setUnlockCode(bikeNumber, from, args[1])
 
-        const changeResponse = await changeLockCode(args[1], lock.pk)
-        if (!changeResponse.success) {
+        if (!changeResponse) {
           await replyAndDelete(
             chatID,
             `There was an error while trying to update the unlock code for the lock of bike ${bikeNumber}.`,
@@ -84,7 +53,6 @@ export const handleAPIEvent = async (
           return
         }
 
-        const from = await getSenderName(chatID, msg)
         await replyAndDelete(
           chatID,
           `Unlock code for the lock of Bike ${bikeNumber} successfully updated by ${from}.`,
@@ -98,86 +66,22 @@ export const handleAPIEvent = async (
         break
       }
       case 'getLockCode': {
-        const lock = await getLockOrUndefined(chatID, msg, bikeNumber)
-        if (lock === undefined) return
+        const code = await getUnlockCodeOrUndefined(bikeNumber)
+        if (code === undefined) return
 
         await replyAndDelete(
           chatID,
-          `The code of bike ${bikeNumber} is ${lock.unlock_key}.`,
+          `The code of bike ${bikeNumber} is ${code}.`,
           msg.message_id,
         )
         break
       }
-      case 'startRent': {
-        if (await stateHandler.rentExists(bikeNumber)) {
-          await replyAndDelete(
-            chatID,
-            `There already exists a rent for bike ${bikeNumber}.`,
-            msg.message_id,
-          )
-          return
-        }
-
-        const startRentResponse = await startRent(bikeNumber)
-        if (startRentResponse == null) {
-          await replyAndDelete(
-            chatID,
-            `There was an error while trying to rent bike ${bikeNumber}.`,
-            msg.message_id,
-          )
-          return
-        }
-
-        await stateHandler.addRent(bikeNumber, startRentResponse.finish_url)
-        const from = await getSenderName(chatID, msg)
-        await replyAndDelete(
-          chatID,
-          `A rent has been started for bike ${bikeNumber} by ${from}.`,
-          msg.message_id,
-          true,
-        )
-
-        const unlockResponse = await unlock(startRentResponse.unlock_url)
-        await replyAndDelete(
-          chatID,
-          unlockResponse != null ?
-            `The code of bike ${bikeNumber} is ${unlockResponse.data.unlock_key}.`
-          : `There was an error while trying to unlock bike ${bikeNumber}.`,
-        )
-        logger.info({ bikeID: bikeNumber, from }, 'Rent successfully started')
-        break
-      }
-      case 'finishRent': {
-        if (!(await stateHandler.rentExists(bikeNumber))) {
-          await replyAndDelete(
-            chatID,
-            `There is no running rent for bike ${bikeNumber}.`,
-            msg.message_id,
-          )
-          return
-        }
-
-        const finishRentResponse = await finishRent(
-          await stateHandler.getRentFinishUrl(bikeNumber),
-        )
-        if (finishRentResponse == null) {
-          await replyAndDelete(
-            chatID,
-            `There was an error while trying to finish the rent for bike ${bikeNumber}.`,
-            msg.message_id,
-          )
-          return
-        }
-
-        await stateHandler.removeRent(bikeNumber)
-        await replyAndDelete(
-          chatID,
-          `Rent for bike ${bikeNumber} successfully finished.`,
-          msg.message_id,
-        )
-        logger.info({ bikeID: bikeNumber }, 'Rent successfully finished')
-        break
-      }
+      // case 'startRent': {
+      //   ...
+      // }
+      // case 'finishRent': {
+      //   ...
+      // }
     }
   } catch (err) {
     logger.error({ err, event, chatID }, 'Unhandled error in handleAPIEvent')
@@ -235,68 +139,37 @@ export const handleBikeEvent = async (
         msg.message_id,
       )
       return
-    } else if (!bike.wiki_link) {
-      await replyAndDelete(
-        chatID,
-        `Bike with number ${args[0]} has no wiki link provided in the Backend.`,
-        msg.message_id,
-      )
-      return
     }
 
+    const from = await getSenderName(chatID, msg)
+
     if (event === 'inspection') {
-      const newBetaValue = DateTime.fromFormat(newValue, 'dd.MM.yyyy').toFormat(
+      newValue = DateTime.fromFormat(newValue, 'dd.MM.yyyy').toFormat(
         'yyyy-LL-dd',
       )
       if (
-        !(await setBikeAttributesBeta(
-          bike.bike_number,
-          msg.from?.username ?? msg.from?.first_name ?? '',
-          { last_inspection: newBetaValue },
-        ))
+        !(await setBikeAttributes(bike.bikeNumber, from, {
+          last_inspection: newValue,
+        }))
       ) {
         await replyAndDelete(
           chatID,
-          updateFailedText(bike.bike_number),
+          updateFailedText(bike.bikeNumber),
           msg.message_id,
         )
       }
     }
 
-    const baseurl: string = bike.wiki_link.split('//')[1].split('/')[0]
-    const bikeDocs = await fetchWikiDocumentList(baseurl)
-    const relevantBikeDoc = bikeDocs.data?.find((b) =>
-      b.title.includes(bike.bike_number),
-    )
-
-    if (relevantBikeDoc === undefined) return
-
-    const response = await updateWikiDocument(
-      baseurl,
-      relevantBikeDoc.id,
-      setOption(event, relevantBikeDoc.text, newValue),
-    )
-
-    if (response.data == null) {
-      await replyAndDelete(
-        chatID,
-        updateFailedText(bike.bike_number),
-        msg.message_id,
-      )
-      return
-    }
-
-    const from = await getSenderName(chatID, msg)
     const formattedEvent = event.charAt(0).toUpperCase() + event.slice(1)
     const successMsg =
       event === 'inspection' || event === 'repair' ?
-        `Last ${formattedEvent} for Bike ${bike.bike_number} successfully updated to ${newValue} by ${from}.`
-      : `Option ${formattedEvent} for bike ${bike.bike_number} successfully updated to ${newValue} by ${from}.`
+        `Last ${formattedEvent} for Bike ${bike.bikeNumber} successfully updated to ${newValue} by ${from}.`
+      : `Option ${formattedEvent} for bike ${bike.bikeNumber} successfully updated to ${newValue} by ${from}.`
 
     await replyAndDelete(chatID, successMsg, msg.message_id, true)
     logger.info(
-      { bikeID: bike.bike_number, event, from },
-      'Wiki option successfully updated',
+      { bikeID: bike.bikeNumber, event, from },
+      'Bike attribute successfully updated',
     )
   } catch (err) {
     logger.error({ err, event, chatID }, 'Unhandled error in handleBikeEvent')

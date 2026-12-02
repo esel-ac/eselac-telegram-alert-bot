@@ -5,8 +5,8 @@ import {
   Message,
   SendMessageParams,
 } from 'node-telegram-bot-api'
+import { fetchBikes } from '../api/eselApi.js'
 import { logger } from '../api/logger.js'
-import { BikeResponseBeta, fetchBikesBeta } from '../beta.js'
 import { bot } from '../commands.js'
 import {
   ADMIN_ANNOUNCEMENTS_CHANNEL_ID,
@@ -14,7 +14,7 @@ import {
   COMMUNITY_HUNT_CHAT_ID,
 } from '../config.js'
 import { stateHandler } from '../state.js'
-import { State } from '../types.js'
+import { BikeResponse, State } from '../types.js'
 
 const TELEGRAM_MAX_MESSAGE_LENGTH = 4095
 
@@ -97,8 +97,8 @@ export const sendLiveLocation = async (
   args?: Record<string, unknown>,
 ): Promise<boolean> => {
   try {
-    const bikes: BikeResponseBeta[] = await fetchBikesBeta()
-    const bike: BikeResponseBeta | undefined = bikes.find(
+    const bikes: BikeResponse[] = await fetchBikes()
+    const bike: BikeResponse | undefined = bikes.find(
       (bike) => Number(bike.bikeNumber) === bikeNumber,
     )
     const currState: State = await stateHandler.getState()

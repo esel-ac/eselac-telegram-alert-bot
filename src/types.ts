@@ -1,101 +1,4 @@
-import type { DateTime } from 'luxon'
-
-interface TrackerTypeResponse {
-  name: string
-  battery_voltage_warning?: number
-  battery_voltage_critical?: number
-}
-
-export interface TrackerResponse {
-  device_id: string
-  battery_voltage: number | null
-  internal: boolean
-  last_reported: string
-  tracker_type: TrackerTypeResponse
-  tracker_status: 'active' | 'inactive' | 'missing' | 'decommissioned'
-  api_key: string
-  mac_adress: string | null
-  last_location_reported: string
-  lat: number
-  lng: number
-}
-
-interface LockTypeResponse {
-  name: string
-  form_factor: string
-}
-
-export interface LockResponse {
-  pk: number
-  unlock_key: string
-  lock_type: LockTypeResponse
-  lock_id: string
-}
-
-export interface BikeResponse {
-  bike_id: string
-  bike_number: string
-  state: 'usable' | 'broken' | 'in_repair' | 'missing'
-  availability_status: 'disabled' | 'in_use' | 'available'
-  internal_note: string
-  wiki_link: string | null
-  trackers: TrackerResponse[]
-  lock: LockResponse
-  lat: number
-  lng: number
-}
-
-export interface DocumentDataResponse {
-  id: string
-  collectionID: string
-  parentDocumentID: string
-  title: string
-  fullWidth: boolean
-  emoji: string
-  text: string
-  urlID: string
-  collaborators: Record<string, unknown>[]
-  pinned: boolean
-  template: boolean
-  templateID: string
-  revision: number
-  createdAt: string
-  createdBy: Record<string, unknown>[]
-  updatedAt: string
-  updatedBy: Record<string, unknown>[]
-  publishedAt: string
-  archivedAt: string
-  deletedAt: string
-}
-
-export interface DocumentResponse {
-  data: DocumentDataResponse | null
-}
-
-export interface SuccessResponse {
-  success: boolean
-}
-
-export interface LockFromBikeNumberResponse {
-  success: boolean
-  data: {
-    lock: LockResponse
-  } | null
-}
-
-export interface DocumentListResponse {
-  data: DocumentDataResponse[] | null
-  policies: Record<string, unknown>[]
-  pagination: {
-    limit: number
-    offset: number
-  }
-}
-
-export interface DocumentUpdateResponse {
-  data: DocumentDataResponse | null
-  policies: Record<string, unknown>[]
-}
+import { DateTime } from 'luxon'
 
 export interface LiveLocation {
   bikeNumber: string
@@ -124,22 +27,39 @@ export interface State {
   mutedBikes: string[]
 }
 
-export interface RentStartResponse {
-  url: string
-  id: number
-  bike: {
-    bike_number: string
-    lock_type: string
+interface TrackerResponse {
+  name: string
+  macAddress: string
+  rawLocation?: {
+    lat: number
+    lng: number
+    recordedAt: string
   }
-  rent_start: string
-  rent_end: null
-  finish_url: string
-  unlock_url: string
 }
 
-export interface UnlockResponse {
-  success: boolean
-  data: {
-    unlock_key: string
-  }
+interface LockResponse {
+  id: number
+  unlockCode: string
+  lockType: 'COMBINATION'
+}
+
+export interface BikeResponse {
+  bikeNumber: string
+  available: boolean
+  vanityName: string | null
+  uuid: string | null
+  tracker: TrackerResponse
+  lock: LockResponse
+  lastInspection: string | null
+}
+
+interface ToDoItem {
+  priority: 'HIGH' | 'MEDIUM' | 'LOW'
+  description: string
+  bikeNumber: string
+}
+
+export interface ToDosResponse {
+  bikeNumber: string
+  toDos: ToDoItem[]
 }
