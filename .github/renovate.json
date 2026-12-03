@@ -26,6 +26,12 @@
       "matchPackageNames": ["eslint", "@babel/eslint-parser", "eslint-plugin-vue"],
       "matchUpdateTypes": ["major"],
       "enabled": false
+    },
+    {
+      "description": "typescript-eslint doesn't support TypeScript 7 yet (peer typescript <6.1.0)",
+      "matchPackageNames": ["typescript"],
+      "matchUpdateTypes": ["major"],
+      "enabled": false
     }
   ]
 }

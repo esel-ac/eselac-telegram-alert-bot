@@ -1,5 +1,7 @@
 import { CronJob } from 'cron'
 import { DateTime } from 'luxon'
+import { InputFile } from 'node-telegram-bot-api'
+import { run } from 'node-telegram-bot-api/node'
 import { fetchBikes, getMapImage } from './api/eselApi.js'
 import { logger } from './api/logger.js'
 import { bot } from './commands.js'
@@ -25,7 +27,7 @@ const sendLocationMessage = async (
   lat: number,
   lng: number,
 ): Promise<void> => {
-  await bot.sendLocation(chatID, lat, lng)
+  await bot.api.sendLocation({ chat_id: chatID, latitude: lat, longitude: lng })
   await sleep(2000)
 }
 
@@ -72,17 +74,17 @@ const doBikesCheck = async () => {
           .join('') +
         `[Zur Karte](${BASE_URL}/admin/map?bikeNumber=${bikeInspections.map((inspection) => inspection.bike).join(',')})`
 
-      await bot.sendPhoto(
-        ADMIN_ANNOUNCEMENTS_CHANNEL_ID,
-        (await getMapImage(
-          bikeInspections.map((inspection) => inspection.bike),
-        )) ?? '',
-        {
-          caption: msg,
-          parse_mode: 'Markdown',
-          show_caption_above_media: true,
-        },
+      const mapImage = await getMapImage(
+        bikeInspections.map((inspection) => inspection.bike),
       )
+
+      await bot.api.sendPhoto({
+        chat_id: ADMIN_ANNOUNCEMENTS_CHANNEL_ID,
+        photo: mapImage === null ? '' : new InputFile(mapImage),
+        caption: msg,
+        parse_mode: 'Markdown',
+        show_caption_above_media: true,
+      })
     }
   } catch (err) {
     logger.error({ err }, 'Error during doBikesCheck loop')
@@ -140,10 +142,6 @@ if (activeLiveLocation !== null) {
   await sendLiveLocation(bikeNumber)
 }
 
-bot.on('polling_error', (err) => {
-  logger.error({ err }, 'Telegram bot polling error')
-})
-
 if (INSPECTION_ALERT_ENABLED) {
   new CronJob(
     '0 12 * * *',
@@ -171,3 +169,17 @@ for (const task of pollingTasks) {
 }
 
 logger.info('Bot successfully started!')
+
+try {
+  await run(bot, {
+    onError: (err) => {
+      logger.error({ err }, 'Telegram bot polling error')
+    },
+  })
+} catch (err) {
+  logger.fatal({ err }, 'Telegram bot polling stopped')
+  process.exit(1)
+}
+
+// run() resolves on SIGINT/SIGTERM, but the timers would keep the process alive.
+process.exit(0)

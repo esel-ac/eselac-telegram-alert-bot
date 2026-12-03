@@ -1,5 +1,10 @@
 import { DateTime } from 'luxon'
-import TelegramBot, { Message, SendMessageParams } from 'node-telegram-bot-api'
+import {
+  Bot,
+  InputFile,
+  Message,
+  SendMessageParams,
+} from 'node-telegram-bot-api'
 import {
   getBikeOrUndefined,
   getBikePhotoOrUndefined,
@@ -28,7 +33,14 @@ import {
 } from './telegram/helpers.js'
 import { BikeResponse, LiveLocation, State } from './types.js'
 
-export const bot: TelegramBot = new TelegramBot(BOT_TOKEN, { polling: true })
+export const bot: Bot = new Bot(BOT_TOKEN)
+
+bot.catch((err, ctx) => {
+  logger.error(
+    { err, updateID: ctx.update.update_id },
+    'Unhandled error while processing update',
+  )
+})
 
 const BIKE_ID_REQUIRED = 'You need to provide a Bike ID.'
 const BIKE_ID_AND_CODE_REQUIRED =
@@ -46,15 +58,20 @@ const bikeIDOf = (arg: string | undefined): string | undefined =>
   /^\d{4}/.exec(arg ?? '')?.[0]
 
 // Registers a command that is only accepted at the very start of a message in the admin chat.
+// Other updates are passed on, as command() also matches the channel posts handled below.
 const onAdminCommand = (
   command: string,
   handler: (msg: Message, args: string[]) => Promise<void>,
 ): void => {
-  bot.onText(new RegExp(`^/${command}\\b(.*)`), async (msg, match) => {
-    if (msg.chat.id !== ADMIN_CHAT) return
+  bot.command(command, async (ctx, next) => {
+    const msg = ctx.message
+    if (msg?.chat.id !== ADMIN_CHAT) return next()
 
     try {
-      await handler(msg, splitArgs(match?.[1]))
+      await handler(
+        msg,
+        splitArgs(typeof ctx.match === 'string' ? ctx.match : ''),
+      )
     } catch (err) {
       logger.error({ err, command: `/${command}` }, 'Error in command handler')
     }
@@ -145,10 +162,11 @@ for (const command of [
   )
 }
 
-bot.on('channel_post', async (msg) => {
+bot.on('channel_post', async (ctx) => {
+  const msg = ctx.channelPost
   try {
     if (
-      msg.chat.id !== Number(ADMIN_ANNOUNCEMENTS_CHANNEL_ID) ||
+      msg?.chat.id !== Number(ADMIN_ANNOUNCEMENTS_CHANNEL_ID) ||
       msg.text === undefined
     ) {
       return
@@ -227,22 +245,24 @@ onAdminCommand('stop', async () => {
   await stateHandler.stopLiveLocation()
 
   try {
-    await bot.stopMessageLiveLocation({
+    await bot.api.stopMessageLiveLocation({
       chat_id: ADMIN_CHAT_ID,
       message_id: liveLocation.msgIDs.admin,
     })
 
-    await bot.unpinChatMessage(ADMIN_CHAT_ID, {
+    await bot.api.unpinChatMessage({
+      chat_id: ADMIN_CHAT_ID,
       message_id: liveLocation.msgIDs.admin,
     })
 
     if (COMMUNITY_HUNT_ENABLED && liveLocation.msgIDs.community != null) {
-      await bot.stopMessageLiveLocation({
+      await bot.api.stopMessageLiveLocation({
         chat_id: COMMUNITY_HUNT_CHAT_ID,
         message_id: liveLocation.msgIDs.community,
       })
 
-      await bot.unpinChatMessage(COMMUNITY_HUNT_CHAT_ID, {
+      await bot.api.unpinChatMessage({
+        chat_id: COMMUNITY_HUNT_CHAT_ID,
         message_id: liveLocation.msgIDs.community,
       })
     }
@@ -427,9 +447,10 @@ onAdminCommand('get_state', async (msg) => {
 const startCommunityHunt = async (
   liveLocation: LiveLocation,
 ): Promise<void> => {
-  await bot.editMessageReplyMarkup(huntKeyboard('end'), {
-    message_id: liveLocation.msgIDs.admin,
+  await bot.api.editMessageReplyMarkup({
     chat_id: ADMIN_CHAT_ID,
+    message_id: liveLocation.msgIDs.admin,
+    reply_markup: huntKeyboard('end'),
   })
 
   const bike: BikeResponse | undefined = await getBikeOrUndefined(
@@ -447,47 +468,48 @@ const startCommunityHunt = async (
   const image = await getBikePhotoOrUndefined(bike?.bikeNumber ?? '')
 
   if (image != undefined) {
-    await bot.sendPhoto(COMMUNITY_HUNT_CHAT_ID, image, {
+    await bot.api.sendPhoto({
+      chat_id: COMMUNITY_HUNT_CHAT_ID,
+      photo: new InputFile(image),
       caption: announcement,
       ...huntMsgArgs,
     })
   }
 
-  const communityMsg = await bot.sendLocation(
-    COMMUNITY_HUNT_CHAT_ID,
-    liveLocation.lat,
-    liveLocation.lng,
-    {
-      live_period: parseInt('0x7FFFFFFF', 16),
-      message_thread_id: COMMUNITY_HUNT_THREAD_ID,
-    },
-  )
+  const communityMsg = await bot.api.sendLocation({
+    chat_id: COMMUNITY_HUNT_CHAT_ID,
+    latitude: liveLocation.lat,
+    longitude: liveLocation.lng,
+    live_period: parseInt('0x7FFFFFFF', 16),
+    message_thread_id: COMMUNITY_HUNT_THREAD_ID,
+  })
 
   await stateHandler.setCommunityMessage(communityMsg.message_id)
 
-  await bot.pinChatMessage(COMMUNITY_HUNT_CHAT_ID, communityMsg.message_id, {
+  await bot.api.pinChatMessage({
+    chat_id: COMMUNITY_HUNT_CHAT_ID,
+    message_id: communityMsg.message_id,
     disable_notification: true,
   })
   logger.info('Community hunt started successfully')
 }
 
 const endCommunityHunt = async (liveLocation: LiveLocation): Promise<void> => {
-  await bot.editMessageReplyMarkup(
-    { inline_keyboard: [] },
-    {
-      message_id: liveLocation.msgIDs.admin,
-      chat_id: ADMIN_CHAT_ID,
-    },
-  )
+  await bot.api.editMessageReplyMarkup({
+    chat_id: ADMIN_CHAT_ID,
+    message_id: liveLocation.msgIDs.admin,
+    reply_markup: { inline_keyboard: [] },
+  })
 
   const communityMsgID = liveLocation.msgIDs.community ?? undefined
 
-  await bot.stopMessageLiveLocation({
+  await bot.api.stopMessageLiveLocation({
     chat_id: COMMUNITY_HUNT_CHAT_ID,
     message_id: communityMsgID,
   })
 
-  await bot.unpinChatMessage(COMMUNITY_HUNT_CHAT_ID, {
+  await bot.api.unpinChatMessage({
+    chat_id: COMMUNITY_HUNT_CHAT_ID,
     message_id: communityMsgID,
   })
 
@@ -495,19 +517,20 @@ const endCommunityHunt = async (liveLocation: LiveLocation): Promise<void> => {
   logger.info('Community hunt ended successfully')
 }
 
-bot.on('callback_query', async (query) => {
+bot.on('callback_query', async (ctx) => {
+  const query = ctx.callbackQuery
   try {
     const liveLocation = await stateHandler.getLiveLocation()
     if (liveLocation == null) return
 
-    if (query.data === 'start_hunt') {
+    if (query?.data === 'start_hunt') {
       await startCommunityHunt(liveLocation)
-    } else if (query.data === 'end_hunt') {
+    } else if (query?.data === 'end_hunt') {
       await endCommunityHunt(liveLocation)
     }
   } catch (err) {
     logger.error(
-      { err, queryData: query.data },
+      { err, queryData: query?.data },
       'Error handling callback query',
     )
   }
