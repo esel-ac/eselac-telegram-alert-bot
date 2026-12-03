@@ -104,7 +104,7 @@ export const getBikeOrUndefined = async (
 
 export const getMapImage = async (
   bikeNumbers: string[],
-): Promise<Buffer | null> => {
+): Promise<Blob | null> => {
   const path = '/api/v1/admin/map/get_overview'
   const body = { bikeNumbers }
 
@@ -126,9 +126,7 @@ export const getMapImage = async (
       throw new Error(response.statusText)
     }
 
-    const buffer = Buffer.from(await response.arrayBuffer())
-
-    return buffer
+    return await response.blob()
   } catch (err) {
     logger.error(
       { err, bikeNumbers },
@@ -190,7 +188,7 @@ export const setUnlockCode = async (
 
 export const getBikePhotoOrUndefined = async (
   bikeNumber: string,
-): Promise<Buffer | undefined> => {
+): Promise<Blob | undefined> => {
   const path = '/api/v1/admin/bike/get_photo'
   const body = { bikeNumber }
 
@@ -212,9 +210,7 @@ export const getBikePhotoOrUndefined = async (
       throw new Error(response.statusText)
     }
 
-    const buffer = Buffer.from(await response.arrayBuffer())
-
-    return buffer
+    return await response.blob()
   } catch (err) {
     logger.error({ err, bikeNumber }, 'Failed to retrieve bike photo')
     return undefined

@@ -81,7 +81,11 @@ export const sendMessage = async (
   try {
     let first: Message | null = null
     for (const message of messages) {
-      const sent = await bot.sendMessage(id, message, args)
+      const sent = await bot.api.sendMessage({
+        chat_id: id,
+        text: message,
+        ...args,
+      })
       first ??= sent
     }
     return [first]
@@ -108,12 +112,13 @@ export const sendLiveLocation = async (
     const rawLocation = bike.tracker.rawLocation
 
     if (start) {
-      const msg = await bot.sendLocation(
-        ADMIN_CHAT_ID,
-        rawLocation?.lat ?? 0,
-        rawLocation?.lng ?? 0,
-        { live_period: parseInt('0x7FFFFFFF', 16), ...args },
-      )
+      const msg = await bot.api.sendLocation({
+        chat_id: ADMIN_CHAT_ID,
+        latitude: rawLocation?.lat ?? 0,
+        longitude: rawLocation?.lng ?? 0,
+        live_period: parseInt('0x7FFFFFFF', 16),
+        ...args,
+      })
       await stateHandler.startLiveLocation(
         String(bikeNumber),
         msg.message_id,
@@ -121,7 +126,9 @@ export const sendLiveLocation = async (
         rawLocation?.lng ?? 0,
         DateTime.fromISO(rawLocation?.recordedAt ?? ''),
       )
-      await bot.pinChatMessage(ADMIN_CHAT_ID, msg.message_id, {
+      await bot.api.pinChatMessage({
+        chat_id: ADMIN_CHAT_ID,
+        message_id: msg.message_id,
         disable_notification: true,
       })
       return true
@@ -135,18 +142,16 @@ export const sendLiveLocation = async (
       rawLocation?.lat !== currState.liveLocation.lat ||
       rawLocation.lng !== currState.liveLocation.lng
     ) {
-      await bot.editMessageLiveLocation(
-        rawLocation?.lat ?? 0,
-        rawLocation?.lng ?? 0,
-        {
-          chat_id: ADMIN_CHAT_ID,
-          message_id: currState.liveLocation.msgIDs.admin,
-          // We need this, otherwise the markup gets lost on edit
-          reply_markup: huntKeyboard(
-            currState.liveLocation.msgIDs.community != null ? 'end' : 'start',
-          ),
-        },
-      )
+      await bot.api.editMessageLiveLocation({
+        chat_id: ADMIN_CHAT_ID,
+        message_id: currState.liveLocation.msgIDs.admin,
+        latitude: rawLocation?.lat ?? 0,
+        longitude: rawLocation?.lng ?? 0,
+        // We need this, otherwise the markup gets lost on edit
+        reply_markup: huntKeyboard(
+          currState.liveLocation.msgIDs.community != null ? 'end' : 'start',
+        ),
+      })
       await stateHandler.updateLiveLocation(
         String(bikeNumber),
         rawLocation?.lat ?? 0,
@@ -155,14 +160,12 @@ export const sendLiveLocation = async (
       )
 
       if (currState.liveLocation.msgIDs.community != null) {
-        await bot.editMessageLiveLocation(
-          rawLocation?.lat ?? 0,
-          rawLocation?.lng ?? 0,
-          {
-            chat_id: COMMUNITY_HUNT_CHAT_ID,
-            message_id: currState.liveLocation.msgIDs.community,
-          },
-        )
+        await bot.api.editMessageLiveLocation({
+          chat_id: COMMUNITY_HUNT_CHAT_ID,
+          message_id: currState.liveLocation.msgIDs.community,
+          latitude: rawLocation?.lat ?? 0,
+          longitude: rawLocation?.lng ?? 0,
+        })
       }
     }
     return true
@@ -178,7 +181,7 @@ const deleteMessage = async (
   context: string,
 ): Promise<void> => {
   try {
-    await bot.deleteMessage(chatID, msgID)
+    await bot.api.deleteMessage({ chat_id: chatID, message_id: msgID })
   } catch (err) {
     logger.debug({ err, msgID }, `Failed to delete ${context}`)
   }
@@ -204,7 +207,7 @@ export const replyAndDelete = async (
 
     if (forwardOnSuccess) {
       try {
-        const chat = await bot.getChat(chatID)
+        const chat = await bot.api.getChat({ chat_id: chatID })
         if (chat.type !== 'channel' && sentMsg.text) {
           await sendMessage(ADMIN_ANNOUNCEMENTS_CHANNEL_ID, sentMsg.text)
         }

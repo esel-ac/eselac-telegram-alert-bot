@@ -12,7 +12,7 @@ import { ADMIN_CHAT_ID } from '../config.js'
 import { replyAndDelete } from './helpers.js'
 
 const getSenderName = async (chatID: ChatId, msg: Message): Promise<string> => {
-  const chat = await bot.getChat(chatID)
+  const chat = await bot.api.getChat({ chat_id: chatID })
   if (chat.type === 'channel') return msg.author_signature ?? ''
   return msg.from?.first_name ?? ''
 }
