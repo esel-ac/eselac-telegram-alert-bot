@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [2.0.1](https://github.com/esel-ac/eselac-telegram-alert-bot/compare/v2.0.0...v2.0.1) (2026-12-03)
+
+### Bug Fixes
+
+* **deps:** resolve dependency conflicts and migrate to node-telegram-bot-api 2 ([f57e21d](https://github.com/esel-ac/eselac-telegram-alert-bot/commit/f57e21d3b778dab61cd3a03743d7039149ebdc0d))
+* **deps:** update all dependencies ([007ea65](https://github.com/esel-ac/eselac-telegram-alert-bot/commit/007ea65d95512dbd45ee62dd27155ce61b2e0f84))
+
 ## [2.0.0](https://github.com/esel-ac/eselac-telegram-alert-bot/compare/v1.19.3...v2.0.0) (2026-12-02)
 
 
