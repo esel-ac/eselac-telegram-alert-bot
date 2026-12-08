@@ -21,7 +21,7 @@ import {
   COMMUNITY_HUNT_THREAD_ID,
 } from './config.js'
 import { stateHandler } from './state.js'
-import { handleAPIEvent, handleBikeEvent } from './telegram/handlers.js'
+import { handleAPIEvent } from './telegram/handlers.js'
 import {
   escapeMarkdownV2,
   huntKeyboard,
@@ -105,14 +105,11 @@ const requireBikeID = async (
 const lastLocationText = (loc: LiveLocation): string =>
   `The last location of this Live Location was at (${loc.lat}, ${loc.lng}) at ${loc.time.toFormat('dd-MM-yyyy HH:mm')}.`
 
-const bikeEventCommands = new Map([
-  ['inspected', 'inspection'],
-  // ['repaired', 'repair'],
-])
-
 const apiEventCommands = new Map([
   ['get_code', 'getLockCode'],
   ['change_code', 'changeLockCode'],
+  ['enable', 'enableBike'],
+  ['disable', 'disableBike'],
   // ['rent', 'startRent'],
   // ['finish_rent', 'finishRent'],
 ])
@@ -122,6 +119,8 @@ const channelCommands = new Set([
   '/repaired',
   '/get_code',
   '/change_code',
+  '/enable',
+  '/disable',
 ])
 
 // Shared by the admin chat and the announcements channel, which accept the same commands.
@@ -141,22 +140,13 @@ const dispatchBikeCommand = async (
     return
   }
 
-  const bikeEvent = bikeEventCommands.get(command)
-  if (bikeEvent !== undefined) {
-    await handleBikeEvent(bikeEvent, chatID, msg, args)
-    return
-  }
-
   const apiEvent = apiEventCommands.get(command)
   if (apiEvent !== undefined) {
     await handleAPIEvent(apiEvent, chatID, msg, args)
   }
 }
 
-for (const command of [
-  ...bikeEventCommands.keys(),
-  ...apiEventCommands.keys(),
-]) {
+for (const command of [...apiEventCommands.keys()]) {
   onAdminCommand(command, (msg, args) =>
     dispatchBikeCommand(command, ADMIN_CHAT_ID, msg, args),
   )

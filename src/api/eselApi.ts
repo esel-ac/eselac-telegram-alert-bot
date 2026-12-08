@@ -186,6 +186,29 @@ export const setUnlockCode = async (
   return true
 }
 
+export const setAvailability = async (
+  bikeNumber: string,
+  fromUser: string,
+  available: boolean,
+): Promise<boolean> => {
+  const prefix = available ? 'en' : 'dis'
+  const path = `/api/v1/admin/bike/${prefix}able`
+  const body = { bikeNumber, user: fromUser }
+
+  try {
+    await request(
+      BASE_URL + path,
+      `${prefix}abling bike`,
+      signedOptions('POST', path, body),
+    )
+  } catch (err) {
+    logger.error({ err, bikeNumber }, `Failed to ${prefix}able bike`)
+    return false
+  }
+
+  return true
+}
+
 export const getBikePhotoOrUndefined = async (
   bikeNumber: string,
 ): Promise<Blob | undefined> => {

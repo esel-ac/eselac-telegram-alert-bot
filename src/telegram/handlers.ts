@@ -3,6 +3,7 @@ import { ChatId, Message } from 'node-telegram-bot-api'
 import {
   getBikeOrUndefined,
   getUnlockCodeOrUndefined,
+  setAvailability,
   setBikeAttributes,
   setUnlockCode,
 } from '../api/eselApi.js'
@@ -74,6 +75,39 @@ export const handleAPIEvent = async (
           `The code of bike ${bikeNumber} is ${code}.`,
           msg.message_id,
         )
+        break
+      }
+      case 'enableBike':
+      case 'disableBike': {
+        const from = await getSenderName(chatID, msg)
+        const action = event.split('Bike')[0]
+
+        const response = await setAvailability(
+          bikeNumber,
+          from,
+          event === 'enableBike',
+        )
+
+        if (!response) {
+          await replyAndDelete(
+            chatID,
+            `There was an error while trying to ${action} bike ${bikeNumber}.`,
+            msg.message_id,
+          )
+          return
+        }
+
+        await replyAndDelete(
+          chatID,
+          `Bike ${bikeNumber} successfully ${action}d by ${from}.`,
+          msg.message_id,
+          true,
+        )
+        logger.info(
+          { bikeID: bikeNumber, from },
+          `Bike successfully ${action}d`,
+        )
+
         break
       }
       // case 'startRent': {
