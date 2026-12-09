@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [2.1.0](https://github.com/esel-ac/eselac-telegram-alert-bot/compare/v2.0.1...v2.1.0) (2026-12-09)
+
+### Features
+
+* add enable/disable bike API support ([75b110b](https://github.com/esel-ac/eselac-telegram-alert-bot/commit/75b110b3ff5f8eb3f831b2e706fa519b0841c8be))
+* **docker:** publish versioned images to GHCR ([0f13911](https://github.com/esel-ac/eselac-telegram-alert-bot/commit/0f139113eb21026581ae5d3336ab8abb98cc4a55))
+* restructure around the unified node-telegram-bot-api v2 API ([7119615](https://github.com/esel-ac/eselac-telegram-alert-bot/commit/711961532a405abe7ae27a5a36d3fce74e1782de))
+
 ## [2.0.1](https://github.com/esel-ac/eselac-telegram-alert-bot/compare/v2.0.0...v2.0.1) (2026-12-03)
 
 ### Bug Fixes
