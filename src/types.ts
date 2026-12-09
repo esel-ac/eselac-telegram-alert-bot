@@ -24,7 +24,6 @@ export interface State {
   subscriptions: BikeSubscription[]
   liveLocation: LiveLocation | null
   rents: Rent[]
-  mutedBikes: string[]
 }
 
 interface TrackerResponse {

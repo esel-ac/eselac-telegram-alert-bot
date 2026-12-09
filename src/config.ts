@@ -1,6 +1,6 @@
 import { configDotenv } from 'dotenv'
 import { Settings } from 'luxon'
-import { logger } from './api/logger.js'
+import { logger } from './logger.js'
 
 configDotenv({ quiet: true })
 
@@ -35,10 +35,9 @@ if (missingVariables.length > 0) {
 const env = (name: string): string => process.env[name] ?? ''
 
 export const BOT_TOKEN = env('BOT_TOKEN')
-export const ADMIN_CHAT_ID = env('ADMIN_CHAT_ID')
-export const ADMIN_CHAT = Number(ADMIN_CHAT_ID)
-export const ADMIN_ANNOUNCEMENTS_CHANNEL_ID = env(
-  'ADMIN_ANNOUNCEMENTS_CHANNEL_ID',
+export const ADMIN_CHAT_ID = Number(env('ADMIN_CHAT_ID'))
+export const ADMIN_ANNOUNCEMENTS_CHANNEL_ID = Number(
+  env('ADMIN_ANNOUNCEMENTS_CHANNEL_ID'),
 )
 export const COMMUNITY_HUNT_ENABLED = Number(env('COMMUNITY_HUNT')) === 1
 export const COMMUNITY_HUNT_CHAT_ID = env('COMMUNITY_HUNT_CHAT_ID')
@@ -50,3 +49,4 @@ export const BIKE_INSPECTION_THRESHOLD_DAYS = Number(
 )
 export const INSPECTION_ALERT_ENABLED = Number(env('INSPECTION_ALERT')) === 1
 export const POLLING_INTERVAL_MS = Number(env('POLLING_INTERVAL')) * 1000
+export const STATE_FILE = process.env.STATE_FILE ?? './state'

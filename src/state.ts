@@ -1,7 +1,8 @@
 import * as fsSync from 'fs'
 import * as fs from 'fs/promises'
 import { DateTime } from 'luxon'
-import { logger } from './api/logger.js'
+import { STATE_FILE } from './config.js'
+import { logger } from './logger.js'
 import { LiveLocation, State } from './types.js'
 
 export class StateHandler {
@@ -10,12 +11,11 @@ export class StateHandler {
   private updateQueue: Promise<void> = Promise.resolve()
 
   constructor() {
-    this.path = './state'
+    this.path = STATE_FILE
     this.initialData = {
       liveLocation: null,
       subscriptions: [],
       rents: [],
-      mutedBikes: [],
     }
   }
 
@@ -45,18 +45,16 @@ export class StateHandler {
       return this.initialData
     }
 
-    const state: State = JSON.parse(
+    const { liveLocation, subscriptions, rents } = JSON.parse(
       (await fs.readFile(this.path)).toString(),
     ) as State
 
-    if (
-      state.liveLocation != null &&
-      typeof state.liveLocation.time === 'string'
-    ) {
-      state.liveLocation.time = DateTime.fromISO(state.liveLocation.time)
+    if (liveLocation != null && typeof liveLocation.time === 'string') {
+      liveLocation.time = DateTime.fromISO(liveLocation.time)
     }
 
-    return state
+    // Known keys only, so leftovers of removed features vanish on the next save.
+    return { liveLocation, subscriptions, rents }
   }
 
   public stopLiveLocation = async (): Promise<void> => {
@@ -68,20 +66,18 @@ export class StateHandler {
 
   public addSubscription = async (
     id: number,
-    lat: number | null = null,
-    lng: number | null = null,
+    lat: number | null,
+    lng: number | null,
   ): Promise<boolean> => {
     const currentState = await this.getState()
     if (currentState.subscriptions.some((sub) => sub.id === id)) {
       return false
     }
 
-    if (lat != null && lng != null) {
-      await this.queueUpdate((currState) => ({
-        ...currState,
-        subscriptions: currState.subscriptions.concat({ id, lat, lng }),
-      }))
-    }
+    await this.queueUpdate((currState) => ({
+      ...currState,
+      subscriptions: currState.subscriptions.concat({ id, lat, lng }),
+    }))
     return true
   }
 
@@ -213,26 +209,6 @@ export class StateHandler {
           },
         },
     )
-  }
-
-  public muteBike = async (bikeNumber: string): Promise<void> => {
-    await this.queueUpdate((currState) => ({
-      ...currState,
-      mutedBikes: [...new Set([...currState.mutedBikes, bikeNumber])],
-    }))
-  }
-
-  public unmuteBike = async (bikeNumber: string): Promise<void> => {
-    await this.queueUpdate((currState) => ({
-      ...currState,
-      mutedBikes: currState.mutedBikes.filter(
-        (mutedBike) => mutedBike !== bikeNumber,
-      ),
-    }))
-  }
-
-  public isBikeMuted = async (bikeNumber: string): Promise<boolean> => {
-    return (await this.getState()).mutedBikes.includes(bikeNumber)
   }
 }
 

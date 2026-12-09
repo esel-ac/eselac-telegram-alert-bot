@@ -1,9 +1,9 @@
 import { createHmac } from 'crypto'
 import { DateTime } from 'luxon'
 import { BASE_URL, WEBHOOK_SECRET } from '../config.js'
+import { logger } from '../logger.js'
 import { BikeResponse, ToDosResponse } from '../types.js'
 import { request, requestJson } from './http.js'
-import { logger } from './logger.js'
 
 let bikeCache: { bikes: BikeResponse[]; timestamp: DateTime } | null = null
 const CACHE_DURATION_SECONDS = 30
@@ -82,6 +82,12 @@ export const getBikeAttributesOrUndefined = async (
   }
 }
 
+// Uncached, unlike getBikeOrUndefined.
+export const fetchBike = async (
+  bikeNumber: string,
+): Promise<BikeResponse | undefined> =>
+  (await fetchBikes()).find((bike) => bike.bikeNumber === bikeNumber)
+
 export const getBikeOrUndefined = async (
   bikeNumber: string,
 ): Promise<BikeResponse | undefined> => {
@@ -99,40 +105,6 @@ export const getBikeOrUndefined = async (
   } catch (err) {
     logger.error({ err, bikeNumber }, 'Failed to get bike')
     return undefined
-  }
-}
-
-export const getMapImage = async (
-  bikeNumbers: string[],
-): Promise<Blob | null> => {
-  const path = '/api/v1/admin/map/get_overview'
-  const body = { bikeNumbers }
-
-  try {
-    const response: Response = await fetch(BASE_URL + path, {
-      ...signedOptions('POST', path, body),
-      body: JSON.stringify(body),
-    })
-
-    if (!response.ok || response.status !== 200) {
-      logger.error(
-        {
-          status: response.status,
-          statusText: response.statusText,
-          body: response.body,
-        },
-        `Error while retrieving admin map static image`,
-      )
-      throw new Error(response.statusText)
-    }
-
-    return await response.blob()
-  } catch (err) {
-    logger.error(
-      { err, bikeNumbers },
-      'Failed to retrieve Admin Map Static Image',
-    )
-    return null
   }
 }
 
@@ -209,33 +181,51 @@ export const setAvailability = async (
   return true
 }
 
-export const getBikePhotoOrUndefined = async (
-  bikeNumber: string,
+// Binary payloads bypass the text based request helpers.
+const requestBlobOrUndefined = async (
+  path: string,
+  body: object,
+  description: string,
 ): Promise<Blob | undefined> => {
-  const path = '/api/v1/admin/bike/get_photo'
-  const body = { bikeNumber }
-
   try {
     const response: Response = await fetch(BASE_URL + path, {
       ...signedOptions('POST', path, body),
       body: JSON.stringify(body),
     })
 
-    if (!response.ok || response.status !== 200) {
+    if (response.status !== 200) {
       logger.error(
         {
           status: response.status,
           statusText: response.statusText,
-          body: response.body,
+          body: await response.text(),
         },
-        `Error while retrieving bike photo`,
+        `Error while ${description}`,
       )
       throw new Error(response.statusText)
     }
 
     return await response.blob()
   } catch (err) {
-    logger.error({ err, bikeNumber }, 'Failed to retrieve bike photo')
+    logger.error({ err, ...body }, `Failed while ${description}`)
     return undefined
   }
 }
+
+export const getMapImageOrUndefined = (
+  bikeNumbers: string[],
+): Promise<Blob | undefined> =>
+  requestBlobOrUndefined(
+    '/api/v1/admin/map/get_overview',
+    { bikeNumbers },
+    'retrieving admin map static image',
+  )
+
+export const getBikePhotoOrUndefined = (
+  bikeNumber: string,
+): Promise<Blob | undefined> =>
+  requestBlobOrUndefined(
+    '/api/v1/admin/bike/get_photo',
+    { bikeNumber },
+    'retrieving bike photo',
+  )
