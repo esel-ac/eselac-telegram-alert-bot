@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [2.1.1](https://github.com/esel-ac/eselac-telegram-alert-bot/compare/v2.1.0...v2.1.1) (2026-12-13)
+
+### Bug Fixes
+
+* stop digest updates from keeping the age check pending ([09dc59f](https://github.com/esel-ac/eselac-telegram-alert-bot/commit/09dc59f1307a4e1a93d5a1f0d5d7df2cd4dd5e9f))
+
 ## [2.1.0](https://github.com/esel-ac/eselac-telegram-alert-bot/compare/v2.0.1...v2.1.0) (2026-12-09)
 
 ### Features
